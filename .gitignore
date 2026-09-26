@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Training artifacts
+checkpoints/
+wandb/
+logs/
+runs/
+experiments/
+outputs/
+debug_bundles/
+tmp/
+*.log
+
+# Model weights & data (do not track large files)
+*.pt
+*.bin
+*.safetensors
+*.tar.gz
+*.zip
+
+# Environment
+.env
+jieba.cache
+
+# Jupyter
+.ipynb_checkpoints/
