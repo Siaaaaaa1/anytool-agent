@@ -1,20 +1,20 @@
 """
-BFCL 공유 상수 파일 - 무거운 모듈 의존 없이 빠르게 임포트 가능.
+Shared BFCL prompt constants. Importable without the heavier task-manager modules.
 
-THINK_DIRECTIVE: distillation(_inject_think_directive)와 RL rollout(AE_THINK_DIRECTIVE)
-양쪽에서 동일 텍스트를 써야 훈련/추론 분포가 일치한다.
+THINK_DIRECTIVE is optional. The paper evaluates BFCL with the benchmark's standard
+multi-turn function-calling prompt and does not inject this text unless
+AE_THINK_DIRECTIVE is set explicitly.
 
-★ <thinking> 을 사용하는 이유 (AppWorld 방식 동일):
-  - <think>   = Qwen3 tokenizer added token (단일 151667). use_qwen3=true 의 /no_think 으로 억제됨.
-  - <thinking> = 일반 텍스트 3토큰. /no_think 영향 없음. 지시문 think 에 적합.
-  - _THINK_RE r'<think>.*?</think>' 은 <thinking> 을 매칭하지 않으므로 sft_trajectory_save 의
-    strip 로직이 <thinking> 블록을 잘못 제거하지 않음.
+AppWorld and BFCL both use the plain-text tag <thinking>, not the Qwen3 special
+token <think>. The special token is a single vocabulary id and is suppressed when
+use_qwen3 adds a no-think flag. The plain tag is ordinary text, so that flag does
+not remove it, and the SFT stripper that matches only <think> leaves it in place.
 """
 
 import re
 
 THINK_DIRECTIVE = (
-    "\n\n## Reasoning requirement (think like FunReason: thorough, self-questioning, per-call)\n"
+    "\n\n## Reasoning requirement (thorough, self-questioning, per-call)\n"
     "IMPORTANT: Use ONLY the XML tag pair <thinking>...</thinking> for all reasoning. "
     "Do NOT use <think>, "
     + ("<" + "think" + ">")

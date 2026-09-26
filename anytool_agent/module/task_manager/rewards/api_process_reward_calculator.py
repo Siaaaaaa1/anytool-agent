@@ -178,8 +178,8 @@ ASSIGN_HALLUCINATION_PENALTY = -1.0
 API_HIT_REWARD = 1
 
 API_DOCS_APP_DESC_REWARD_WEIGHT = 0.50
-API_DOCS_API_DESC_REWARD_WEIGHT = 0.60
-API_DOCS_API_DOC_REWARD_WEIGHT = 0.80
+API_DOCS_API_DESC_REWARD_WEIGHT = 0.50
+API_DOCS_API_DOC_REWARD_WEIGHT = 0.50
 SUPERVISOR_SETUP_REWARD_WEIGHT = 0.50
 LOGIN_REWARD_WEIGHT = 0.60
 READ_REWARD_WEIGHT = 0.80
@@ -195,7 +195,7 @@ WRITE_API_PREFIXES = (
 
 EXECUTION_ERROR_PENALTY = -1.0
 
-PAGINATION_BONUS = 0.3
+PAGINATION_BONUS = 0.0
 WRITE_FIRST_ERROR_PENALTY = -0.3
 
 KNOWN_APP_NAMES = {
@@ -814,20 +814,27 @@ class APIProcessRewardCalculator(RewardCalculator):
                                     current_api_reward = sem_pen
                                     api_detail += f"{api}(sem-loop#{call_count},pen={sem_pen:.1f}), "
                                 else:
-                                    current_api_reward = API_HIT_REWARD * type_weight * 0.8
-                                    api_detail += f"{api}(new-args#{call_count}), "
-                                    prev_page = self._extract_page_index(prev_args)
-                                    curr_page = self._extract_page_index(current_args)
-                                    has_page_change = (prev_page is not None and curr_page is not None and curr_page != prev_page)
-                                    if has_page_change:
-                                        no_search_pen = self._no_search_pagination_penalty(api, has_page_change)
-                                        if no_search_pen < 0:
-                                            current_api_reward += no_search_pen
-                                            api_detail = api_detail[:-2] + f"+no-search-pen={no_search_pen:.1f}), "
-                                        else:
-                                            current_api_reward += PAGINATION_BONUS
-                                            api_detail = api_detail[:-2] + f"+page), "
-                                            self._pagination_bonus_count += 1
+                                    obs_changed = self._is_observation_different(
+                                        prev_obs or "", observation
+                                    )
+                                    if not obs_changed:
+                                        current_api_reward = 0.0
+                                        api_detail += f"{api}(repeat-same-obs#{call_count},no-reward), "
+                                    else:
+                                        current_api_reward = API_HIT_REWARD * type_weight * 0.8
+                                        api_detail += f"{api}(new-args#{call_count}), "
+                                        prev_page = self._extract_page_index(prev_args)
+                                        curr_page = self._extract_page_index(current_args)
+                                        has_page_change = (prev_page is not None and curr_page is not None and curr_page != prev_page)
+                                        if has_page_change:
+                                            no_search_pen = self._no_search_pagination_penalty(api, has_page_change)
+                                            if no_search_pen < 0:
+                                                current_api_reward += no_search_pen
+                                                api_detail = api_detail[:-2] + f"+no-search-pen={no_search_pen:.1f}), "
+                                            else:
+                                                current_api_reward += PAGINATION_BONUS
+                                                api_detail = api_detail[:-2] + f"+page), "
+                                                self._pagination_bonus_count += 1
                             else:
                                 current_api_reward = 0.0
                                 api_detail += f"{api}(dup#{call_count},no-reward), "

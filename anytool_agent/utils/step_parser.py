@@ -6,8 +6,7 @@ Copyright (c) 2025-2026 AnyTool-Agent Contributors. All rights reserved.
 Licensed under the Apache License, Version 2.0.
 """
 
-# shuchang: 0809
-# FIXME: This file is step_parser.py, function: parse model's response_id into steps, unify all modules that need steps
+# Parses a model response into action and observation steps.
 from dataclasses import dataclass
 from typing import List, Dict, Tuple
 import torch

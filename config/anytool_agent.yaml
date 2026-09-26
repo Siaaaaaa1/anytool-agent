@@ -2,56 +2,28 @@
 algorithm:
   adv_estimator: grpo
   use_kl_in_reward: false
-  norm_adv_by_std_in_grpo: true
-  gamma: 0.99
+  norm_adv_by_std_in_grpo: false
+  gamma: 1.0
   
   # ==========================================
 
   # ==========================================
   w_outcome: 1.0
-  w_api: 0.5
+  w_api: 1.0
   w_rep: 1.0
-  w_fmt: 0.5
+  w_fmt: 1.0
 
 
   enable_api_group_standardization: false
   use_uniform_api_weight: false
 
-  # ==========================================
-
-  # ==========================================
-  #
-
-  #   r_raw  = w_api*a + w_rep*r + w_fmt*f
-
-
-  #
-  #   # Step 5.5: PGNA (Process-Guided Neutral Advantage)
-  #   efficiency_b   = sum(max(0, r_soft_i)) / n_steps_b
-  #   if |A_o_b| < pgna_neutral_threshold and group has variance in efficiency:
-  #       A_process_b = clip(efficiency_b - group_mean(efficiency), -pgna_delta, +pgna_delta)
-
-  #   else:
-
-  #
-
-  #   delta      = modulation_alpha × sign(A_eff) × (r_soft - mean_r_soft)
-
-
-
-  #   A_s^final  = A_s^soft + A_s^floor
-  #
-
-
-
-
-
-  #
+  # EGPO uses Equations 3-4. pgna_delta is 0, so a near-zero outcome
+  # advantage is not replaced by a process score. w_rep is the hallucination channel.
   modulation_alpha: 0.6
   modulation_beta: 2.5
   modulation_gamma: 0.0
   modulation_warmup_steps: 0
-  pgna_delta: 0.15
+  pgna_delta: 0.0
   pgna_neutral_threshold: 0.05
 
 
@@ -84,13 +56,13 @@ data:
   train_files: null
   val_files: null
   val_batch_size: 256
-  # shuchang: 'val' or 'test_norm' for easy switching to test test_norm
+  # val: dev split for checkpoint selection. test_norm: official test-normal split.
   val_type: "val"
 
 actor_rollout_ref:
   hybrid_engine: true
   model:
-    path: ./models/Qwen2.5-7B-Instruct      
+    path: ./models/Qwen3-4B-Instruct-2507      
     use_remove_padding: true
     enable_gradient_checkpointing: true
   rollout:
@@ -101,7 +73,7 @@ actor_rollout_ref:
     max_model_len: 32768                  
     temperature: 0.7
     log_prob_micro_batch_size_per_gpu: 1
-    tensor_model_parallel_size: 1
+    tensor_model_parallel_size: 2
     name: vllm
     mode: async
     gpu_memory_utilization: 0.6
@@ -125,7 +97,7 @@ actor_rollout_ref:
     custom_dataflow_cls:
       path: ""
       name: ""
-    max_env_worker: 32
+    max_env_worker: 64
     context_template: "linear"
     context_template_train_sp_action: false
     force_think: false
@@ -179,7 +151,7 @@ trainer:
   critic_warmup: 0
   logger: ["console","wandb"]
   project_name: "anytool_agent"
-  experiment_name: "appworld_qwen25-7b_test1"
+  experiment_name: "appworld_qwen3_4b_egpo"
   save_freq: 10000
   test_freq: 5
   total_epochs: 40

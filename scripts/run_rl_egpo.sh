@@ -12,8 +12,9 @@
 # Hyperparameters (Table 3):
 #   GRPO, group N=8, batch 64, lr 5e-7, KL β=0.01 (type=kl),
 #   temp 0.7, val every 5 steps with n=4,
-#   modulation α=0.6, pgna_delta=0.15,
-#   w_api=w_fmt=w_rep=1.0, grad_clip=5.0,
+#   mean-only GRPO normalization, modulation α=0.6, scarcity cap κ=5,
+#   w_api=w_hal=w_fmt=1.0 (config key w_rep is the hallucination channel),
+#   grad_clip=5.0, tensor parallelism 2, max env workers 64,
 #   loss_agg_mode=seq-mean-token-sum, optimizer_offload=true
 #
 # Example:
@@ -36,8 +37,8 @@ echo "  Environment: ${ENV_TYPE}"
 echo "  Experiment: ${EXP_NAME}"
 echo "  Algorithm: EGPO (GRPO + Execution-Grounded reweighting)"
 echo "  Group size: 8, Batch: 64, LR: 5e-7, KL: 0.01 (type=kl), Temp: 0.7"
-echo "  Modulation: alpha=0.6, pgna_delta=0.15"
-echo "  Process weights: w_api=1.0, w_fmt=1.0, w_rep=1.0"
+echo "  Modulation: alpha=0.6, mean-only outcome advantage, scarcity cap=5"
+echo "  Action-score weights: w_api=1.0, w_hal(w_rep)=1.0, w_fmt=1.0"
 echo "============================================================"
 
 # Start the environment service in background
@@ -63,9 +64,9 @@ python -m anytool_agent.main_ppo \
     algorithm.modulation_beta=2.5 \
     algorithm.modulation_gamma=0.0 \
     algorithm.enable_api_group_standardization=false \
-    algorithm.use_uniform_api_weight=true \
+    algorithm.use_uniform_api_weight=false \
     algorithm.w_api=1.0 algorithm.w_fmt=1.0 algorithm.w_rep=1.0 \
-    algorithm.pgna_delta=0.15 algorithm.pgna_neutral_threshold=0.05 \
+    algorithm.pgna_delta=0.0 algorithm.pgna_neutral_threshold=0.05 \
     data.train_batch_size=64 \
     data.max_prompt_length=4096 \
     data.max_response_length=20480 \

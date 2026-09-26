@@ -103,7 +103,7 @@ def _load_aux_funreason(
 
 
     if not os.path.exists(path):
-        raise FileNotFoundError(f"FunReason-MT file not found: {path}")
+        raise FileNotFoundError(f"Auxiliary multi-turn file not found: {path}")
 
     out: List[Dict] = []
     started = False
@@ -405,7 +405,7 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--val_ratio", type=float, default=0.05, help="Validation-set ratio")
     p.add_argument(
         "--aux_input", default=os.environ.get("SFT_AUX_JSONL", ""),
-        help="External auxiliary-data path (FunReason-MT bfcl_multi_turn.json or distill jsonl)",
+        help="External auxiliary-data path (BFCL multi-turn JSON or distill JSONL)",
     )
     p.add_argument(
         "--aux_ratio", type=float, default=float(os.environ.get("SFT_AUX_RATIO", "0.0")),
@@ -426,7 +426,7 @@ def _parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--aux_keep_error", action="store_true",
-        help="Keep FunReason error_tool_response trajectories (discarded by default)",
+        help="Keep error-tool-response trajectories from the auxiliary file (discarded by default)",
     )
     p.add_argument(
         "--max_length", type=int, default=int(os.environ.get("SFT_MAX_LENGTH", "0")),

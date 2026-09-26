@@ -22,7 +22,7 @@ AnyTool-Agent adapts LLM agents to **new API ecosystems** with scarce supervisio
 
 2. **EGPO (Execution-Grounded Policy Optimization)** — multiplicatively reweights the GRPO outcome advantage using sandbox execution feedback against reference trajectories. Concentrates the update on rare, correct API calls rather than redundant loops.
 
-With **Qwen3-4B-Instruct-2507**, AnyTool-Agent reaches **55.2% avg@4** and **77.4% best@4** on AppWorld — **+49.8 points** above zero-shot and **+5.5 points** above outcome-only GRPO from the same SFT.
+With **Qwen3-4B-Instruct-2507**, AnyTool-Agent reaches **55.2% avg@4** and **77.4% best@4** on AppWorld, and **60.4% avg@4** and **74.0% best@4** on BFCL multi-turn. Relative to Vanilla GRPO from the same SFT initialization, EGPO improves avg@4 by **5.5** points on AppWorld and **5.7** points on BFCL. The full pipeline improves AppWorld avg@4 by **49.8** points over the 5.4% zero-shot baseline. With **Qwen3-8B-Base**, the same protocol improves avg@4 over Vanilla GRPO by **11.2** points on AppWorld (36.6% to 47.8%) and **4.8** points on BFCL (55.8% to 60.6%).
 
 ---
 
@@ -32,19 +32,30 @@ With **Qwen3-4B-Instruct-2507**, AnyTool-Agent reaches **55.2% avg@4** and **77.
 
 | Method | Model | AppWorld avg@4 | AppWorld best@4 | BFCL avg@4 | BFCL best@4 |
 |--------|-------|:--------------:|:---------------:|:----------:|:-----------:|
-| Zero-shot | Qwen3-4B-Instruct | 5.4 | 11.9 | 8.1 | 13.8 |
-| + Data Synthesis + SFT | Qwen3-4B-Instruct | 18.5 | 28.4 | 40.8 | 58.9 |
-| + Vanilla GRPO | Qwen3-4B-Instruct | 49.7 | 70.8 | 54.7 | 70.2 |
-| + DAPO | Qwen3-4B-Instruct | 51.8 | 75.0 | 55.7 | 67.8 |
-| + GSPO | Qwen3-4B-Instruct | 52.5 | 72.0 | 58.0 | 70.8 |
-| **+ EGPO (Ours)** | Qwen3-4B-Instruct | **55.2** | **77.4** | **60.4** | **74.0** |
+| Zero-shot | Qwen3-4B-Instruct-2507 | 5.4 | 11.9 | 22.3 | 28.4 |
+| + Data Synthesis + SFT | Qwen3-4B-Instruct-2507 | 18.5 | 28.4 | 40.8 | 58.9 |
+| + Vanilla GRPO | Qwen3-4B-Instruct-2507 | 49.7 | 70.8 | 54.7 | 70.2 |
+| + DAPO | Qwen3-4B-Instruct-2507 | 51.8 | 75.0 | 55.7 | 67.8 |
+| + GSPO | Qwen3-4B-Instruct-2507 | 52.5 | 72.0 | 58.0 | 70.8 |
+| **+ EGPO (Ours)** | Qwen3-4B-Instruct-2507 | **55.2** | **77.4** | **60.4** | **74.0** |
 
-> All rows use the same evaluation protocol: avg/best@4 (n=4, temp=0.7). GRPO group size N=8.
+### AppWorld & BFCL, Qwen3-8B-Base (Table 1)
+
+| Method | Model | AppWorld avg@4 | AppWorld best@4 | BFCL avg@4 | BFCL best@4 |
+|--------|-------|:--------------:|:---------------:|:----------:|:-----------:|
+| Zero-shot | Qwen3-8B-Base | 6.5 | 14.3 | 38.5 | 54.0 |
+| + Data Synthesis + SFT | Qwen3-8B-Base | 15.5 | 29.2 | 52.1 | 66.3 |
+| + Vanilla GRPO | Qwen3-8B-Base | 36.6 | 64.3 | 55.8 | 72.2 |
+| + DAPO | Qwen3-8B-Base | 42.0 | 68.5 | 59.0 | 69.8 |
+| + GSPO | Qwen3-8B-Base | 42.7 | 65.5 | 58.6 | 72.3 |
+| **+ EGPO (Ours)** | Qwen3-8B-Base | **47.8** | **70.8** | **60.6** | **73.0** |
+
+> AppWorld reports Task Goal Completion. BFCL reports multi-turn accuracy. All rows use avg@4 and best@4 with n=4 rollouts at temperature 0.7. Policy-optimization methods share an SFT initialization, an RL pool, and group size N=8. The two backbones are not a size comparison: Qwen3-4B-Instruct-2507 is instruction-tuned and Qwen3-8B-Base is not.
 
 ### Key Findings
 
 - **Data coverage**: 325 distinct APIs covered vs. 135 for random exploration (2.4× at 800 tasks)
-- **Credit reallocation**: redundant-loop rate drops from 10.2% → 6.4%; state-changing write calls per trajectory increase
+- **Credit reallocation**: redundant-loop rate drops from 10.2% to 6.4%; state-changing write calls rise from 2.44 to 3.25 per trajectory
 - **All-zero group reduction**: SFT alone reduces zero-gradient groups from ~64% to ~41% (Qwen3-4B)
 
 ---
@@ -63,21 +74,26 @@ API Specs ──► API-Guided ──► Filter + Verify ──► SFT ──►
 
 ### EGPO: Execution-Grounded Policy Optimization
 
-EGPO does **not** add a process term to the outcome advantage. Instead, it uses execution feedback to **rescale** the outcome advantage among actions:
+EGPO does **not** add a process term to the outcome advantage. Execution feedback rescales that advantage across actions.
 
-1. **Process reward** (per step):
-   - `r_api`: API-hit reward — first hit on a reference API gets positive credit; subsequent calls get discounted credit if observation changes, or a repetition penalty if identical
-   - `r_rep`: repetition penalty (≥3 consecutive same-API calls or empty steps)
-   - `r_fmt`: format penalty (exactly one valid API-call block required)
-   - Combined: `r_raw = w_api·r_api + w_rep·r_rep + w_fmt·r_fmt`
-   - Scarcity weighting: APIs rare in the group get higher weight; APIs in nearly every rollout get lower weight
+1. **Action score** (Equation 1). For action \(t\),
 
-2. **Soft clipping + centering**: `r_soft = clip(r_raw, -1, 1)`, then mean-centered per trajectory
+   `r_proc = w_api·r_api + w_hal·r_hal + w_fmt·r_fmt`
 
-3. **Multiplicative reweighting**:
-   - `A_s = A_o × (1 + α · (r_soft - mean(r_soft)))`
-   - With positive weights, each action advantage preserves the **sign** of `A_o`
-   - Mean centering preserves the **sum** of action advantages
+   - `r_api`: the first hit on a reference API receives type-scaled credit (write +1.0, read +0.8, specification-query +0.5). A repeat hit receives 0.8× that credit only when both the arguments and the observation change; otherwise it receives 0.
+   - `r_hal`: the hallucination term. Three or more consecutive calls to the same API, or three or more empty steps, score −2. An error on a reference API scores −1.0. In the training config this channel is `w_rep`.
+   - `r_fmt`: an action that does not contain exactly one valid API-call block scores −2.
+   - Scarcity (Equation 2): for API \(c\) in a group of \(N\) rollouts, `ω_c = clip((1 − μ_c) / (σ_c + ε), 0, κ)` with `κ = 5`. The multiplier scales that API's reference-match contribution before the contributions are summed into `r_api`.
+
+2. **Clip and center.** `r_soft = clip(r_proc, −1, 1)`, then subtract the trajectory mean `r̄_soft`.
+
+3. **Multiplicative reweighting** (Equations 3–4). Let `A_o` be the GRPO outcome advantage, normalized by the group mean only:
+
+   `δ = α · sgn(A_o) · (r_soft − r̄_soft)`
+
+   `A_s = A_o · (1 + δ)`
+
+   When `1 + δ > 0`, every action keeps the sign of `A_o`. Because the centered scores sum to zero, the action advantages sum to `T · A_o`.
 
 ### Hyperparameters (Table 3)
 
@@ -88,15 +104,18 @@ EGPO does **not** add a process term to the outcome advantage. Instead, it uses 
 | Train batch size | 64 |
 | Learning rate | 5×10⁻⁷ |
 | KL penalty β | 0.01 |
-| KL loss type | kl |
 | Temperature | 0.7 |
 | Max prompt / response length | 4096 / 20480 |
+| Normalization | Mean-only |
+| KL loss type | Forward KL |
 | Reweighting strength α | 0.6 |
-| Process weights (w_api, w_rep, w_fmt) | 1.0 each |
+| Scarcity cap κ | 5.0 |
+| Action-score weights (w_api, w_hal, w_fmt) | 1.0 each |
+| PPO clip ratio | 0.2 / 0.3 |
 | Validation | every 5 steps, n=4, temp=0.7 |
 | Gradient clipping | 5.0 |
-| Entropy coefficient | 0.001 |
-| PPO clip ratio | 0.2 / 0.2 / 0.30 |
+| Tensor parallelism | 2 |
+| Max env workers | 64 |
 
 ---
 
@@ -147,8 +166,11 @@ APPWORLD_PATH=<path_to_appworld_data>
 ```
 
 AppWorld provides 9 interconnected applications (Amazon, Gmail, Phone, Spotify, Venmo, etc.)
-exposing 457 APIs over a shared SQLite-backed state. The test set (168 tasks) is used
-for final evaluation; the train split (90 tasks) is used for RL training.
+exposing 457 APIs over a shared SQLite-backed state. The RL pool is the 90 official train tasks
+plus 60 synthesized tasks built from that split and the public API specifications (150 total).
+The dev split (57 tasks) is used only for checkpoint selection. Final numbers are reported on
+the test-normal split (168 tasks × 4 rollouts). Synthesized tasks, training trajectories, and
+reference trajectories come only from the train split.
 
 </details>
 
@@ -214,13 +236,12 @@ bash scripts/run_rl_egpo.sh checkpoints/anytool_sft_4b appworld egpo_4b
 <summary><b>Evaluation</b></summary>
 
 ```bash
-# Compute avg@4 / best@4 with bootstrap 95% CI
+# Compute avg@4 and best@4 on a validation log.
 python scripts/eval_mean_best_at4.py \
     experiments/egpo_4b/validation_log/60.jsonl
 
-# Expected output:
-#   mean@4 (avg@4): 55.2  [47.8, 62.5]
-#   best@4       : 77.4  [70.8, 83.3]
+# The paper's selected AppWorld test checkpoint for Qwen3-4B-Instruct-2507
+# reports avg@4 = 55.2 and best@4 = 77.4.
 ```
 
 </details>
@@ -248,8 +269,7 @@ AnyTool-Agent/
 │   ├── base.py                 # Abstract environment interface
 │   └── environments/
 │       ├── appworld/           # AppWorld (9 apps, 457 APIs)
-│       ├── bfcl/               # BFCL multi-turn function calling
-│       └── tau2/               # Tau-2 user simulation
+│       └── bfcl/               # BFCL multi-turn function calling
 ├── verl/                       # RL infrastructure (modified verl)
 ├── config/                     # Hydra configs (Table 3 hyperparameters)
 ├── scripts/                    # Run & evaluation scripts
@@ -286,7 +306,7 @@ If you find this work useful, please cite:
 
 ## Acknowledgments
 
-We thank the open-source community for foundational work. This project benefits from infrastructure inspired by [verl](https://github.com/volcengine/verl) and [AgentEvolver](https://github.com/Ablibaba/AgentEvolver). AppWorld, BFCL, and Tau-2 datasets are used under their respective licenses.
+We thank the open-source community for foundational work. Training uses [verl](https://github.com/volcengine/verl) with vLLM. AppWorld and BFCL are used under their respective licenses.
 
 ## License
 
