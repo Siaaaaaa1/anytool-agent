@@ -239,9 +239,9 @@ class ApiDrivenExploreStrategy(TaskExploreStrategy):
         self.candidate_models = list(
             config.task_manager.get(
                 "explore_fallback_models",
-                ["qwen3.7-max"],
+                ["qwen3-max"],
             )
-            or ["qwen3.7-max"]
+            or ["qwen3-max"]
         )
         self.candidate_models = kwargs.get("candidate_models", self.candidate_models)
 

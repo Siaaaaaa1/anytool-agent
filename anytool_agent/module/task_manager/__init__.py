@@ -6,7 +6,7 @@ Copyright (c) 2025-2026 AnyTool-Agent Contributors. All rights reserved.
 Licensed under the Apache License, Version 2.0.
 """
 
-from anytool_agent.module.task_manager.env_profiles import EnvProfile
+from anytool_agent.module.task_manager.env_profiles import load_for_task_manager
 from .task_manager import TaskManager, FullDataset
 from .base import TaskObjectiveRetrieval, NaiveTaskObjectiveRetrieval
 import hydra
@@ -45,7 +45,11 @@ def run_task_manager(config):
     ta = TaskManager(
         config=config,
         exploration_strategy=config.task_manager.strategy,
-        env_profile=EnvProfile.load_from_json(config.task_manager.env_profile),
+        env_profile=load_for_task_manager(
+            str(config.task_manager.get("strategy", "")),
+            str(config.env_service.get("env_type", "")),
+            str(config.task_manager.env_profile),
+        ),
         exploration_strategy_args={**config.task_manager.exploration_strategy_args, **config.task_manager.strategy_args},
         llm_client=llm_client,  # or use policy model
         old_retrival=NaiveTaskObjectiveRetrieval(),

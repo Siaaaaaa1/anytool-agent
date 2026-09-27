@@ -4,7 +4,7 @@ This directory contains supplementary documentation for AnyTool-Agent.
 
 ## Key Concepts
 
-- **EGPO (Token-Grouped Policy Optimization)**: Per-token credit assignment algorithm extending GRPO with process-guided neutral advantage (PGNA) and modulation.
+- **EGPO (Execution-Grounded Policy Optimization)**: Rescales the GRPO outcome advantage with sandbox execution feedback and verified reference trajectories.
 - **AppWorld**: A simulated multi-app environment for testing agent tool-use capabilities.
 - **BFCL**: Berkeley Function Calling Leaderboard for function-calling evaluation.
 - **Tau-2**: A simulated user-agent interaction environment.

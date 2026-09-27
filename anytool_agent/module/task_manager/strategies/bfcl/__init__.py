@@ -507,7 +507,7 @@ class BFCLExploreStrategy(TaskExploreStrategy):
             self.llm_client = DashScopeClient(model_name=model_name)
 
         gen_output_dir = os.environ.get("GEN_OUTPUT_DIR", ".")
-        self.generated_tasks_path = os.path.join(
+        self.generated_tasks_path = os.environ.get("BFCL_GEN_DATA_PATH") or os.path.join(
             gen_output_dir, "bfcl_generated_tasks.jsonl"
         )
 
@@ -1614,11 +1614,11 @@ class BFCLExploreStrategy(TaskExploreStrategy):
 
         _cascade = os.environ.get("BFCL_EXPLORE_CASCADE", "full").strip()
         if _cascade == "minimal":
-            candidate_models = [primary_model, "qwen3.7-plus"]
+            candidate_models = [primary_model, "qwen-plus"]
         elif _cascade and _cascade != "full":
             candidate_models = [primary_model] + [m.strip() for m in _cascade.split(",") if m.strip()]
         else:
-            candidate_models = [primary_model, "qwen3-max", "qwen3.7-plus", "qwen3.6-plus"]
+            candidate_models = [primary_model, "qwen3-max", "qwen-plus"]
         seen = set()
         candidate_models = [m for m in candidate_models if not (m in seen or seen.add(m))]
 

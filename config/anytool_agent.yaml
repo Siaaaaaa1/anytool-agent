@@ -179,7 +179,7 @@ task_manager:
   train_data_path: tasks_explored.train.json
   val_data_path: tasks_explored.val.json
   # model used to explore the environment
-  llm_client: qwen3.7-max
+  llm_client: qwen3-max
   # model pool for round-robin exploration (null = single model from llm_client)
   llm_model_pool: null
   # DashScope rate limits (null = client defaults)
@@ -231,8 +231,8 @@ task_manager:
     exploration_llm_temperature: 0.8
     exploration_llm_top_p: 1.0
     exploration_llm_top_k: 100
-    # max prompt tokens for exploration (overrides training GPU limit of ~21K).
-    # qwen3.5-plus supports 128K context; set conservatively to 100K.
+    # max prompt tokens for exploration (overrides the training context limit).
+    # The expert model supports a long context; 100K is a conservative cap.
     explore_max_model_len: 100000
   
   exploration_strategy_args:

@@ -124,7 +124,7 @@ class ParallelEnvManager(object):
         self.llm_mode = os.getenv("AE_LLM_MODE", "local").lower()
         if self.llm_mode == "api":
             from anytool_agent.client.llm_client import DashScopeClient
-            _api_model = os.getenv("AE_API_MODEL_NAME", "qwen3.7-max")
+            _api_model = os.getenv("AE_API_MODEL_NAME", "qwen3-max")
             self._api_llm_client = DashScopeClient(model_name=_api_model)
             from verl.utils.tokenizer import hf_tokenizer
             _model_path = config.actor_rollout_ref.model.path

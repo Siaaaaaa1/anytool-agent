@@ -1034,17 +1034,27 @@ class BfclEnv(BaseEnv):
         """
         path = os.getenv("BFCL_SPLID_ID_PATH")
         with open(path, "r", encoding="utf-8") as f:
-            ids = json.load(f)[split]
+            split_map = json.load(f)
 
+        # Official instances live under "eval" and are not mixed into train/val.
+        if split in ("eval", "test", "official"):
+            return list(split_map.get("eval") or split_map.get("test") or [])
+
+        gen_ids: List[str] = []
+        gen_path = os.getenv("BFCL_GEN_DATA_PATH")
+        if gen_path and Path(gen_path).exists():
+            try:
+                with open(gen_path, "r", encoding="utf-8") as f:
+                    gen_ids = [json.loads(l)["id"] for l in f if l.strip()]
+            except Exception:
+                gen_ids = []
+
+        # Hold out the tail as the synthetic validation set used for checkpoint
+        # selection. Official queries are not used here.
+        n_val = max(1, len(gen_ids) // 10) if len(gen_ids) >= 10 else 0
+        if split == "val":
+            return gen_ids[-n_val:] if n_val else []
         if split == "train":
-            gen_path = os.getenv("BFCL_GEN_DATA_PATH")
-            if gen_path and Path(gen_path).exists():
-                try:
-                    with open(gen_path, "r", encoding="utf-8") as f:
-                        gen_ids = [json.loads(l)["id"] for l in f if l.strip()]
-                    ids = ids + gen_ids
-                except Exception:
-                    pass
-
-        return ids
+            return gen_ids[:-n_val] if n_val else gen_ids
+        return list(split_map.get(split, []))
 

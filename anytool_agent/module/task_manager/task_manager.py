@@ -148,8 +148,7 @@ class ApiDrivenPipeline:
 
         self.strategy_args = manager._config.task_manager.get('strategy_args', {})
         self.exploration_strategy_args = manager._config.task_manager.get('exploration_strategy_args', {})
-        self.target_intra_count = int(self.exploration_strategy_args.get('target_intra_count', 0))
-        self.target_cross_count = int(self.exploration_strategy_args.get('target_cross_count', 0))
+        self.target_intra_count, self.target_cross_count = self._resolve_target_counts()
 
         gen_output_dir = os.environ.get("GEN_OUTPUT_DIR")
         if gen_output_dir:
@@ -565,8 +564,30 @@ class ApiDrivenPipeline:
 
         return survivors_all
 
+    def _resolve_target_counts(self) -> tuple:
+        """Accepted-task budget. Explicit targets win. If both are 0, use task_manager.n.
+
+        A zero/zero budget used to satisfy the stop condition immediately, so
+        `run_data_synthesis.sh` exited without generating anything.
+        """
+        intra = int(self.exploration_strategy_args.get("target_intra_count", 0) or 0)
+        cross = int(self.exploration_strategy_args.get("target_cross_count", 0) or 0)
+        if intra <= 0 and cross <= 0:
+            budget = int(getattr(self.manager, "_n", 0) or 0)
+            if budget > 0:
+                cross = max(1, budget // 3)
+                intra = max(0, budget - cross)
+                logger.info(
+                    f"[Pipeline] target counts are 0; using task_manager.n={budget} "
+                    f"as the accepted-task budget (intra={intra}, cross={cross})."
+                )
+        return intra, cross
+
     def run(self) -> List[TaskObjective]:
         logger.info("=== Starting API-Driven Pipeline (Resume Enabled) ===")
+        if self.target_intra_count <= 0 and self.target_cross_count <= 0:
+            logger.info("[Pipeline] synthesis budget is 0; not generating tasks.")
+            return []
 
         logger.info("=== Phase 0: Processing Pre-existing High-Quality Tasks ===")
 

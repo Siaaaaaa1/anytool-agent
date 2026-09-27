@@ -49,7 +49,7 @@ class EMClient(HttpClient):
             logger.warning("error call_context_generator")
             return ""
 
-        # TODO return raw experience instead of context @jinli
+        # TODO return raw experience instead of context
         trajectory.metadata["context_time_cost"] = time.time() - start_time  #  Log the time taken for the operation
         return response["answer"]  #  Return the merged experience from the response
 

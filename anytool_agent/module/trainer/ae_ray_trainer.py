@@ -1534,7 +1534,18 @@ class AnyToolAgentRayPPOTrainer(RayPPOTrainer):
                     env_client, env_type=self.config.env_service.env_type, split="test_normal"
                 )
             else:
-                for split in ["val"]:
+                # AppWorld checkpoint selection uses the official dev split (Table 7).
+                # BFCL checkpoint selection uses a synthetic holdout ("val").
+                # BFCL final numbers use the official instances ("eval").
+                env_type = self.config.env_service.env_type
+                val_type = str(self.config.data.get("val_type", "val"))
+                if env_type == "appworld":
+                    val_splits = ["dev"]
+                elif env_type == "bfcl" and val_type in ("eval", "test", "official"):
+                    val_splits = ["eval"]
+                else:
+                    val_splits = ["val"]
+                for split in val_splits:
                     try:
                         num_loaded_val_tasks += self.val_task_manager.load_tasks_from_environment(
                             env_client, env_type=self.config.env_service.env_type, split=split

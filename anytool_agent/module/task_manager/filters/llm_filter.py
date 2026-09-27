@@ -396,7 +396,7 @@ class TrajectoryEvaluator:
             for i in range(3):
                 try:
                     logger.info(f" [Trajectory-Eval] Calling LLM to evaluate task {task.task.task_id}...")
-                    response = self.client.chat(prompt_messages, model="qwen3.7-max")
+                    response = self.client.chat(prompt_messages)
                     if response:
                         logger.info(f" [Trajectory-Eval] Raw LLM Response for task {task.task.task_id}:\n{response}")
 

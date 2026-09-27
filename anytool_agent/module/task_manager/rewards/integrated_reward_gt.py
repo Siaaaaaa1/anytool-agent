@@ -180,7 +180,7 @@ class IntegratedRewardCalculator_GT(RewardCalculator):
         wd_thread.start()
         # -----------------------------
 
-        logger.info(f"[{task_id}] 🟢 Start calculating reward (DashScope qwen3.7-max with GT)...")
+        logger.info(f"[{task_id}] 🟢 Start calculating reward (DashScope qwen3-max with GT)...")
         start_time = time.time()
         response_text = ""
         

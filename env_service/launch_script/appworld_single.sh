@@ -4,8 +4,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_SERVICE_DIR="$(dirname "$SCRIPT_DIR")"
 PROJECT_ROOT="$(dirname "$ENV_SERVICE_DIR")"
 
-APPWORLD_ROOT="${APPWORLD_ROOT:-$ENV_SERVICE_DIR/environments/appworld}"
-export APPWORLD_ROOT
+if [ -n "${APPWORLD_PATH:-}" ]; then
+  export APPWORLD_ROOT="$APPWORLD_PATH"
+fi
 export RAY_ENV_NAME=appworld
 
 BFCL_ENV_DIR="$ENV_SERVICE_DIR/environments/bfcl"
@@ -23,7 +24,7 @@ if [ -d "$GORILLA_BFCL_PATH" ]; then
     echo "[BFCL] Added gorilla bfcl_eval to PYTHONPATH: $GORILLA_BFCL_PATH"
 fi
 
-echo "APPWORLD_ROOT: $APPWORLD_ROOT"
+echo "APPWORLD_ROOT: ${APPWORLD_ROOT:-<appworld package default>}"
 echo "BFCL_DATA_PATH: $BFCL_DATA_PATH"
 echo "BFCL_ANSWER_PATH: $BFCL_ANSWER_PATH"
 
@@ -34,13 +35,9 @@ echo "Current working directory: $(pwd)"
 
 if ! python -c "import appworld" 2>/dev/null; then
     echo "ERROR: Python package 'appworld' is not installed (current interpreter: $(command -v python))." >&2
-    echo "  AppWorld requires https://github.com/StonyBrookNLP/appworld; it is separate from env_service/environments/appworld." >&2
-    echo "  Install it in the **appworld conda environment** (or CONDA_APPWORLD_ENV); do not mix it with the anytool_agent training environment:" >&2
-    echo "    conda activate appworld" >&2
-    echo "    pip install -r \"$APPWORLD_ROOT/requirements.txt\"" >&2
-    echo "    appworld install && appworld download data" >&2
-    echo "  Alternatively: cd \"$APPWORLD_ROOT\" && bash setup.sh (creates the appworld conda environment)." >&2
-    echo "  When using scripts/run_rl_egpo.sh, keep the parent shell in anytool_agent; the child process activates appworld automatically." >&2
+    echo "  Install the official package, then download its data:" >&2
+    echo "    pip install appworld && appworld install && appworld download data" >&2
+    echo "  If the data root is not the package default, set APPWORLD_PATH in .env." >&2
     exit 1
 fi
 

@@ -126,6 +126,8 @@ EGPO does **not** add a process term to the outcome advantage. Execution feedbac
 ```bash
 git clone <repo_url>
 cd AnyTool-Agent
+# Review copies should be made with `git archive`, not by zipping a
+# working tree that still contains .git.
 pip install -r requirements.txt
 ```
 
@@ -160,10 +162,11 @@ appworld install
 appworld download data
 ```
 
-Set the data path in `.env`:
+If `appworld download data` did not use the package default root, set it in `.env`:
 ```bash
 APPWORLD_PATH=<path_to_appworld_data>
 ```
+The launch scripts export that value as `APPWORLD_ROOT`.
 
 AppWorld provides 9 interconnected applications (Amazon, Gmail, Phone, Spotify, Venmo, etc.)
 exposing 457 APIs over a shared SQLite-backed state. The RL pool is the 90 official train tasks
@@ -178,12 +181,15 @@ reference trajectories come only from the train split.
 <summary><b>BFCL (Berkeley Function Calling Leaderboard)</b></summary>
 
 ```bash
-git clone https://github.com/ShishirPatil/gorilla.git
-# Place under env_service/environments/bfcl/gorilla-main/
+# scripts start this automatically when the checkout is missing
+git clone --depth 1 https://github.com/ShishirPatil/gorilla.git \
+    env_service/environments/bfcl/gorilla-main
 ```
 
-BFCL multi-turn tasks typically contain 2–5 function calls. No human-annotated
-training trajectories are used.
+BFCL multi-turn tasks contain 2–5 function calls. Official evaluation queries
+and reference solutions are not used for SFT or RL. Training tasks are
+synthesized; checkpoint selection uses a synthetic holdout (`data.val_type=val`).
+Final numbers use the official instances (`VAL_TYPE=eval bash scripts/run_rl_egpo.sh ...`).
 
 </details>
 
@@ -240,6 +246,8 @@ bash scripts/run_rl_egpo.sh checkpoints/anytool_sft_4b appworld egpo_4b
 python scripts/eval_mean_best_at4.py \
     experiments/egpo_4b/validation_log/60.jsonl
 
+# AppWorld dev selects the checkpoint. Final test-normal numbers:
+#   VAL_TYPE=test_normal bash scripts/run_rl_egpo.sh <ckpt> appworld egpo_4b
 # The paper's selected AppWorld test checkpoint for Qwen3-4B-Instruct-2507
 # reports avg@4 = 55.2 and best@4 = 77.4.
 ```

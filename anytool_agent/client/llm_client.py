@@ -195,7 +195,7 @@ def _normalize_model_pool(
     primary: str,
 ) -> list[str]:
 
-    primary = (primary or "qwen3.7-max").strip()
+    primary = (primary or "qwen3-max").strip()
     if not model_names:
         return [primary]
     seen: set[str] = set()
@@ -228,7 +228,7 @@ class DashScopeClient:
 
 
     def __init__(self, api_key: Optional[str] = None,
-                 model_name: str = "qwen3.7-max",
+                 model_name: str = "qwen3-max",
                  temperature: float = 0.7,
                  max_tokens: int = 2048,
                  model_names: Optional[Union[Sequence[str], Any]] = None,

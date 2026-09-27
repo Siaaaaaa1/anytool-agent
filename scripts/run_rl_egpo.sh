@@ -41,11 +41,40 @@ echo "  Modulation: alpha=0.6, mean-only outcome advantage, scarcity cap=5"
 echo "  Action-score weights: w_api=1.0, w_hal(w_rep)=1.0, w_fmt=1.0"
 echo "============================================================"
 
+SYNTH_DIR="${GEN_OUTPUT_DIR:-./data/synthesized}"
+VAL_TYPE="${VAL_TYPE:-val}"
+STRATEGY="api_driven"
+GRADER="api_process_env_judge"
+POOL_ARGS=""
+if [ "${ENV_TYPE}" = "appworld" ]; then
+    # 90 official train tasks * 0.667 = 60 synthesized tasks (Table 7).
+    POOL_ARGS="task_manager.train_data_path=${SYNTH_DIR}/tasks_explored.train.json task_manager.mixture.synthetic_data_ratio=0.667"
+    if [ ! -f "${SYNTH_DIR}/tasks_explored.train.json" ]; then
+        echo "WARNING: ${SYNTH_DIR}/tasks_explored.train.json is missing."
+        echo "Run scripts/run_data_synthesis.sh first, or training uses official train tasks only."
+    fi
+elif [ "${ENV_TYPE}" = "bfcl" ]; then
+    STRATEGY="bfcl"
+    GRADER="bfcl_process"
+    POOL_ARGS="task_manager.mixture.synthetic_data_ratio=0"
+    export BFCL_CATEGORY_LIST="${BFCL_CATEGORY_LIST:-multi_turn_base,multi_turn_miss_func,multi_turn_miss_param,multi_turn_long_context}"
+    export BFCL_GEN_DATA_PATH="${BFCL_GEN_DATA_PATH:-${SYNTH_DIR}/generated_tasks.jsonl}"
+fi
+
 # Start the environment service in background
 echo "[1/2] Starting environment service on port 8080..."
-python -m env_service.env_service --env "${ENV_TYPE}" --port 8080 &
+if [ "${ENV_TYPE}" = "appworld" ]; then
+    bash env_service/launch_script/appworld_single.sh &
+elif [ "${ENV_TYPE}" = "bfcl" ]; then
+    bash env_service/launch_script/bfcl_service.sh &
+else
+    python -m env_service.env_service --env "${ENV_TYPE}" --port 8080 &
+fi
 ENV_PID=$!
 sleep 5
+echo "Validation split selector: data.val_type=${VAL_TYPE}"
+echo "  AppWorld val -> official dev (checkpoint selection). test_normal -> final test."
+echo "  BFCL val -> synthetic holdout. eval -> official multi-turn instances."
 
 echo "[2/2] Starting EGPO RL training..."
 python -m anytool_agent.main_ppo \
@@ -68,6 +97,7 @@ python -m anytool_agent.main_ppo \
     algorithm.w_api=1.0 algorithm.w_fmt=1.0 algorithm.w_rep=1.0 \
     algorithm.pgna_delta=0.0 algorithm.pgna_neutral_threshold=0.05 \
     data.train_batch_size=64 \
+    data.val_type="${VAL_TYPE}" \
     data.max_prompt_length=4096 \
     data.max_response_length=20480 \
     actor_rollout_ref.model.path="${SFT_MODEL}" \
@@ -122,9 +152,10 @@ python -m anytool_agent.main_ppo \
     trainer.default_local_dir="checkpoints/${EXP_NAME}" \
     trainer.validation_data_dir="experiments/${EXP_NAME}/validation_log" \
     trainer.rollout_data_dir="experiments/${EXP_NAME}/rollout_log" \
-    task_manager.strategy=api_driven \
-    task_manager.grader.original_grader=api_process_env_judge \
+    task_manager.strategy="${STRATEGY}" \
+    task_manager.grader.original_grader="${GRADER}" \
     task_manager.mixture.use_original_tasks=true \
+    ${POOL_ARGS} \
     task_manager.strategy_args.max_explore_step=30 \
     task_manager.strategy_args.max_llm_retries=6 \
     thread_pool.max_workers=64 \

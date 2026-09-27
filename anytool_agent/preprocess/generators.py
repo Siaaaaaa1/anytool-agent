@@ -15,12 +15,11 @@ import ast
 import sys
 from tqdm import tqdm
 
-CUSTOM_APPWORLD_ROOT = "./env_service/environments/appworld"
-
-if os.path.exists(CUSTOM_APPWORLD_ROOT):
-    os.environ["APPWORLD_ROOT"] = CUSTOM_APPWORLD_ROOT
-else:
-    print(f"️ WARNING: specified AppWorld path not found: {CUSTOM_APPWORLD_ROOT}")
+# The adapter directory is not an AppWorld data root. Honor APPWORLD_PATH
+# (see .env.example) only when APPWORLD_ROOT is unset, and never overwrite a
+# root the user already pointed at the downloaded AppWorld data.
+if not os.environ.get("APPWORLD_ROOT") and os.environ.get("APPWORLD_PATH"):
+    os.environ["APPWORLD_ROOT"] = os.environ["APPWORLD_PATH"]
 # ------------------------------------
 
 from appworld import AppWorld, load_task_ids

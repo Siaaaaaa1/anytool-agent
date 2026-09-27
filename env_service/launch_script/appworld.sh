@@ -3,10 +3,13 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_SERVICE_DIR="$(dirname "$SCRIPT_DIR")"
-BEYONDAGENT_DIR="$(dirname "$(dirname "$ENV_SERVICE_DIR")")"
-APPWORLD_ROOT="${APPWORLD_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../environments/appworld" && pwd)}"
-export APPWORLD_ROOT
-echo "APPWORLD_ROOT: $APPWORLD_ROOT"
+# APPWORLD_PATH in .env is the downloaded AppWorld data root. Do not point
+# APPWORLD_ROOT at env_service/environments/appworld; that directory is only
+# the HTTP adapter.
+if [ -n "${APPWORLD_PATH:-}" ]; then
+  export APPWORLD_ROOT="$APPWORLD_PATH"
+fi
+echo "APPWORLD_ROOT: ${APPWORLD_ROOT:-<appworld package default>}"
 
 #
 export RAY_ENV_NAME=appworld

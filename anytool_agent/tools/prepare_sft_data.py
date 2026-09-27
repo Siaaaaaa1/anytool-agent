@@ -230,6 +230,7 @@ def prepare_distill_traj(
     aux_drop_error: bool = True,
     max_length: int = 0,
     tokenizer_path: str = "",
+    prefix: str = "distill_traj_sft",
 ) -> None:
 
 
@@ -348,7 +349,7 @@ def prepare_distill_traj(
         )
         records.extend(selected_aux)
 
-    _save_parquet(records, output_dir, val_ratio, prefix="distill_traj_sft")
+    _save_parquet(records, output_dir, val_ratio, prefix=prefix)
 
 
 def _save_parquet(
@@ -396,11 +397,16 @@ def _parse_args() -> argparse.Namespace:
         "--input",
         default=os.environ.get(
             "SFT_DISTILL_JSONL",
-            "GEN_DATA_V2_0426/sft_distill_trajectories.jsonl",
+            "./data/synthesized/sft_distill_trajectories.jsonl",
         ),
         help="Path to sft_distill_trajectories.jsonl",
     )
     p.add_argument("--output_dir", default="sft_data", help="Output directory")
+    p.add_argument(
+        "--prefix",
+        default=os.environ.get("SFT_PARQUET_PREFIX", "distill_traj_sft"),
+        help="Output filename prefix. The full pipeline uses <env>_sft.",
+    )
     p.add_argument("--min_outcome", type=float, default=0.95, help="Minimum outcome threshold")
     p.add_argument("--val_ratio", type=float, default=0.05, help="Validation-set ratio")
     p.add_argument(
@@ -454,6 +460,7 @@ def main() -> None:
         aux_drop_error=not args.aux_keep_error,
         max_length=args.max_length,
         tokenizer_path=args.tokenizer_path,
+        prefix=args.prefix,
     )
 
 

@@ -263,6 +263,17 @@ class EnvProfile:
             return cls.from_json(f.read())  #  Converts the JSON string into a UserProfile instance
 
 
+def load_for_task_manager(strategy: str, env_type: str, json_path: str) -> EnvProfile:
+    """Load the exploration profile. BFCL does not use the AppWorld JSON."""
+    if str(strategy) == "bfcl" or str(env_type) == "bfcl":
+        return EnvProfile(
+            name="bfcl",
+            background="Berkeley Function Calling Leaderboard simulated API environment.",
+            task=TaskPreference(num_entities=1, num_opts=1, relation_difficulty=1),
+        )
+    return EnvProfile.load_from_json(json_path)
+
+
 # ===== Example usage =====
 if __name__ == "__main__":
     song_entity = EnvEntity(
@@ -288,7 +299,7 @@ if __name__ == "__main__":
     task_pref = TaskPreference(num_entities=2, num_opts=2, relation_difficulty=3)
 
     user = EnvProfile(
-        name="Xiaoming",
+        name="Alex",
         background="A music enthusiast who enjoys playing songs based on mood.",
         task=task_pref
     )

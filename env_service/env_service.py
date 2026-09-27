@@ -634,6 +634,7 @@ async def cleanup_loop():
 
 app = FastAPI(lifespan=lifespan)
 env_service = EnvService()
+ACTIVE_ENV_TYPE = "appworld"
 SIM_SERVER = None
 
 
@@ -649,6 +650,22 @@ async def healthz():
         Response: A successful response with status code 200.
     """
     return Response(content="OK", status_code=200)
+
+
+@app.get("/list_task_ids")
+async def list_task_ids(split: str = "train"):
+    """Task ids for the environment this process was started with."""
+    try:
+        task_ids = await env_service.get_env_profile(
+            env_type=ACTIVE_ENV_TYPE,
+            split=split,
+        )
+        return {"task_ids": list(task_ids)}
+    except Exception as e:
+        import traceback
+
+        tb = "".join(traceback.format_exception(type(e), e, e.__traceback__))
+        raise HTTPException(status_code=500, detail=tb) from e
 
 
 @app.post("/get_env_profile")
@@ -957,6 +974,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
+    ACTIVE_ENV_TYPE = args.env
     env_class = import_and_register_env(args.env, args.env_file_name)
     if env_class is None:
         print(f"Failed to import and register environment {args.env}")

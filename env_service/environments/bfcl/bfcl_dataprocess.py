@@ -387,21 +387,35 @@ def bfcl_task_preprocess(
                 f.write(json.dumps(case, ensure_ascii=False) + "\n")
         print(f"[saved] {full_jsonl.name} ({full_jsonl.stat().st_size//1024} KB)")
 
+        # Official multi-turn instances are evaluation-only (paper Appendix B.3).
+        # train/val stay empty here; synthesized tasks fill them at runtime.
+        official_ids = [c["id"] for c in all_processed]
         split_ids = {
-            "train": [c["id"] for c in train_cases],
-            "val": [c["id"] for c in val_cases],
+            "train": [],
+            "val": [],
+            "eval": official_ids,
         }
         split_path = out_path / f"{categories_str}_split_ids.json"
         with open(split_path, "w", encoding="utf-8") as f:
             json.dump(split_ids, f, ensure_ascii=False, indent=2)
-        print(f"[saved] {split_path.name} (train={len(split_ids['train'])}, val={len(split_ids['val'])})")
+        print(
+            f"[saved] {split_path.name} "
+            f"(eval={len(split_ids['eval'])}, train/val left for synthesized tasks)"
+        )
 
     return {"train": train_cases, "val": val_cases}
 
 
 if __name__ == "__main__":
     script_dir = Path(__file__).parent
-    categories = [c.strip() for c in os.environ.get("BFCL_CATEGORIES", "multi_turn_base").split(",") if c.strip()]
+    categories = [
+        c.strip()
+        for c in os.environ.get(
+            "BFCL_CATEGORY_LIST",
+            "multi_turn_base,multi_turn_miss_func,multi_turn_miss_param,multi_turn_long_context",
+        ).split(",")
+        if c.strip()
+    ]
     train_ratio = float(os.environ.get("BFCL_TRAIN_RATIO", "0.8"))
 
     print("=== BFCL Data Preprocessing ===")

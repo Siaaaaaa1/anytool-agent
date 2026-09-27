@@ -18,7 +18,7 @@ from anytool_agent.module.task_manager.base import NaiveTaskObjectiveRetrieval
 from anytool_agent.module.task_manager.data_mixture import OriginalOnlyStrategy, UnifiedMixtureStrategy, CurriculumMixtureStrategy
 from anytool_agent.module.task_manager.strategies.random import LlmRandomSamplingExploreStrategy
 from anytool_agent.module.task_manager.task_manager import TaskManager
-from anytool_agent.module.task_manager.env_profiles import EnvProfile, TaskPreference
+from anytool_agent.module.task_manager.env_profiles import EnvProfile, load_for_task_manager
 from anytool_agent.module.trainer.ae_ray_trainer import AnyToolAgentRayPPOTrainer
 from anytool_agent.module.adv_processor.hindsight import HindsightManager
 
@@ -68,20 +68,12 @@ def get_custom_reward_fn(config):
 
 
 def load_task_manager_env_profile(config) -> EnvProfile:
-    """
-    AppWorld/API-driven generation needs an EnvProfile JSON. BFCL generation does
-    not use AppWorld profiles, so pure BFCL runs should not read
-    cookbook/env_profiles/appworld.json.
-    """
-    strategy = str(config.task_manager.get("strategy", ""))
-    env_type = str(config.env_service.get("env_type", ""))
-    if strategy == "bfcl" or env_type == "bfcl":
-        return EnvProfile(
-            name="bfcl",
-            background="Berkeley Function Calling Leaderboard simulated API environment.",
-            task=TaskPreference(num_entities=1, num_opts=1, relation_difficulty=1),
-        )
-    return EnvProfile.load_from_json(config.task_manager.env_profile)
+    """AppWorld generation reads cookbook/env_profiles/appworld.json. BFCL does not."""
+    return load_for_task_manager(
+        str(config.task_manager.get("strategy", "")),
+        str(config.env_service.get("env_type", "")),
+        str(config.task_manager.env_profile),
+    )
 
 
 @hydra.main(config_path="../config", config_name="script_config", version_base=None)
@@ -104,10 +96,13 @@ def run_ppo(config) -> None:
 
         logger.info(f"Connecting to Ray Cluster at: {ray_address}")
         
-        wandb_api_key = os.getenv("WANDB_API_KEY")
-        if not wandb_api_key:
-            raise ValueError("WANDB_API_KEY environment variable is not set. Please set it before running training.")
-        
+        uses_wandb = "wandb" in str(config.trainer.get("logger", ""))
+        wandb_api_key = os.getenv("WANDB_API_KEY", "").strip()
+        if uses_wandb and not wandb_api_key:
+            raise ValueError(
+                "WANDB_API_KEY is not set. Export it, or drop 'wandb' from trainer.logger."
+            )
+
         runtime_env_config = {
             "env_vars": {
                 "TOKENIZERS_PARALLELISM": "true",
@@ -115,41 +110,28 @@ def run_ppo(config) -> None:
                 "VLLM_LOGGING_LEVEL": "WARN",
                 "VLLM_ALLOW_RUNTIME_LORA_UPDATING": "true",
                 "VLLM_USE_V1": "1",
-                "WANDB_API_KEY": wandb_api_key,
-                # Single-node NVLink fix (A800/A100, full NV8 topology).
-                # Symptom: training deadlocks in ref_init_model (the first FSDP
-                # broadcast). NCCL logs show nNodes 2 -- the single box is
-                # mis-detected as multi-node and routes the broadcast over IB
-                # (NET/IB/GDRDMA), which hangs in this Kata container.
-                # Root cause: the container shell pre-sets multi-node IB vars
-                # (NCCL_IB_HCA=mlx5, NCCL_SOCKET_IFNAME=eth, ...) and the
-                # passthrough loop below used to forward them to every worker.
-                # Fix: force P2P over NVLink and disable IB so the box is always
-                # seen as nNodes 1; the IB vars are also stripped from the
-                # passthrough (see _nccl_ib_blocklist below).
-                # Verified on the 8xA800 NV8 box, 2026/06/06 (A15 run).
-                # History: an earlier A100 box needed NCCL_P2P_DISABLE=1 to route
-                # the broadcast over SHM instead; if that box deadlocks again,
-                # `export NCCL_P2P_DISABLE=1` still overrides this default.
-                # All overridable via shell env (NCCL_* below).
+                # Single-node NVLink defaults for the 8xA800 setup in the paper.
+                # A container shell that pre-sets multi-node IB variables can make
+                # NCCL treat one node as two and hang the first FSDP broadcast.
+                # Force P2P over NVLink and disable IB unless AE_ALLOW_IB_ENV=1.
+                # Override any of these with the corresponding NCCL_* variable.
+                # If a box still deadlocks, `export NCCL_P2P_DISABLE=1` routes
+                # the broadcast over shared memory instead.
                 "NCCL_P2P_DISABLE": "0",
                 "NCCL_P2P_LEVEL": "NVL",
                 "NCCL_IB_DISABLE": "1",
                 "NCCL_CUMEM_ENABLE": "0",
-                # A100 torch.compile fix: vLLM's Triton compiles a launcher .so
-                # via the C compiler. This env (migrated from an H20 box) defaults
-                # CC to conda's x86_64-conda-linux-gnu-cc (gcc 14.3), whose sysroot
-                # is missing crti.o on its lib search path -> "ld: cannot find
-                # crti.o" -> BackendCompilerFailed in determine_available_memory.
-                # The system gcc (/usr/bin/gcc) has a complete runtime and compiles
-                # the launcher fine, so point Triton/Inductor at it. This KEEPS
-                # torch.compile + CUDA graphs. Overridable via shell env.
+                # Point Triton/Inductor at the system compiler. A conda compiler
+                # whose sysroot is missing crti.o fails vLLM's torch.compile
+                # launcher. Overridable via CC/CXX/TRITON_CC.
                 "CC": "/usr/bin/gcc",
                 "CXX": "/usr/bin/g++",
                 "TRITON_CC": "/usr/bin/gcc",
                 "VLLM_DISABLE_COMPILE_CACHE": "1",
             }
         }
+        if wandb_api_key:
+            runtime_env_config["env_vars"]["WANDB_API_KEY"] = wandb_api_key
         # Forward any EGPO_*, NCCL_*, VLLM_* env var plus CC/CXX/TRITON_CC set in
         # the launching shell to all Ray workers (lets us tune without re-editing).
         _passthrough = {"CC", "CXX", "TRITON_CC"}
@@ -157,9 +139,8 @@ def run_ppo(config) -> None:
         for k, v in list(os.environ.items()):
             if any(k.startswith(p) for p in _ae_passthrough_prefixes):
                 runtime_env_config["env_vars"][k] = v
-        # IB/multi-node NCCL vars baked into this container's shell profile force
-        # single-node training onto IB -> nNodes>1 mis-detection -> FSDP broadcast
-        # deadlock in ref_init_model (see the NVLink fix in env_vars above).
+        # IB/multi-node NCCL vars in the shell profile force single-node training
+        # onto IB, which mis-detects nNodes and deadlocks the FSDP broadcast.
         # Block them from the passthrough unless the user opts into real
         # multi-node training via AE_ALLOW_IB_ENV=1.
         _nccl_ib_blocklist = {

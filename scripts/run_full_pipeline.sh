@@ -40,12 +40,13 @@ echo ""
 echo "========== Stage 1: API-Guided Data Synthesis =========="
 bash scripts/run_data_synthesis.sh "${ENV_TYPE}" 800
 
-# Convert generated trajectories to SFT parquet format
+# Convert distilled trajectories to SFT parquet (outcome threshold 0.95).
 echo "Converting trajectories to SFT parquet..."
-python scripts/jsonl_to_parquet.py \
-    --input "${GEN_OUTPUT_DIR:-./data/synthesized}/all_trajectories.jsonl" \
-    --output-dir sft_data/ \
-    --env-type "${ENV_TYPE}"
+python -m anytool_agent.tools.prepare_sft_data \
+    --input "${GEN_OUTPUT_DIR:-./data/synthesized}/sft_distill_trajectories.jsonl" \
+    --output_dir sft_data \
+    --prefix "${ENV_TYPE}_sft" \
+    --min_outcome 0.95
 
 SFT_TRAIN="sft_data/${ENV_TYPE}_sft_train.parquet"
 SFT_VAL="sft_data/${ENV_TYPE}_sft_val.parquet"

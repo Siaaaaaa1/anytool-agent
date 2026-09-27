@@ -196,7 +196,7 @@ WRITE_API_PREFIXES = (
 EXECUTION_ERROR_PENALTY = -1.0
 
 PAGINATION_BONUS = 0.0
-WRITE_FIRST_ERROR_PENALTY = -0.3
+WRITE_FIRST_ERROR_PENALTY = -1.0
 
 KNOWN_APP_NAMES = {
     "api_docs", "supervisor", "amazon", "phone", "file_system",
@@ -237,7 +237,7 @@ class APIProcessRewardCalculator(RewardCalculator):
     def __init__(
         self,
         task: Task,
-        model_name: str = "qwen3.7-max",
+        model_name: str = "qwen3-max",
         reward_mode: str = "outcome_continuous",
         degeneration_mode: str = "ngram",
         repetition_penalty: float = DEFAULT_REPETITION_PENALTY,
@@ -247,11 +247,8 @@ class APIProcessRewardCalculator(RewardCalculator):
         super().__init__(task)
         self.model_name = model_name
         self.reward_mode = reward_mode
-        # bug-1 fix (2026-06-18): lazy-init the DashScope client. The deterministic
-        # subclasses (api_process_env_judge / _synthetic) never call the LLM judge,
-        # yet eager construction created one DashScopeClient per task (~34k log lines
-        # / wasted objects in an A11-scale run). Build it on first real use only.
-        # Behavior unchanged: api_process_llm_judge still gets a client via the property.
+        # Lazy-init the DashScope client. Deterministic subclasses never call the
+        # LLM judge, so the client is built on first real use only.
         self._client_obj = None
         # max_tokens for judge LLM calls; configurable via JUDGE_MAX_TOKENS env var.
         # Default 16384 works for most models; set lower (e.g. 8192) if judge model caps out.
@@ -330,8 +327,7 @@ class APIProcessRewardCalculator(RewardCalculator):
 
     @property
     def _client(self):
-        """Lazy DashScope client (bug-1 fix). Constructed only on first access,
-        so deterministic subclasses that never call the LLM judge pay nothing."""
+        """Lazy DashScope client. Constructed only on first access."""
         if self._client_obj is None:
             self._client_obj = DashScopeClient(
                 model_name=self.model_name, max_tokens=self._client_max_tokens
@@ -1419,22 +1415,6 @@ class APIProcessRewardCalculator(RewardCalculator):
             else len(self._step_api_rewards) - 1
         )
 
-        original_outcome = outcome_score
-
-        _hit_gt_union_preview: Set[str] = set()
-        for _step_hits in self._step_hit_gt_apis:
-            _hit_gt_union_preview.update(_step_hits)
-        _expanded_gt_apis_preview: Set[str] = set(self.gt_apis)
-        if _expanded_gt_apis_preview:
-            _expanded_gt_apis_preview.add("apis.api_docs.show_app_descriptions")
-            if self.gt_app_names:
-                _expanded_gt_apis_preview.add("apis.api_docs.show_api_descriptions")
-                _expanded_gt_apis_preview.add("apis.api_docs.show_api_doc")
-        _gt_cov_preview: float = (
-            len(_hit_gt_union_preview) / len(_expanded_gt_apis_preview)
-            if _expanded_gt_apis_preview else 0.0
-        )
-
         early_completion_punished = False
         if _should_punish_early_complete_task(self, called_complete_task):
             outcome_score = 0.0
@@ -1443,23 +1423,14 @@ class APIProcessRewardCalculator(RewardCalculator):
         elif called_complete_task and len(self._step_api_rewards) > 0:
             old_reward = self._step_api_rewards[complete_task_step_idx]
 
-            # [v14] Coverage-calibrated complete_task reward.
-            _cov = _gt_cov_preview
             _n_api = len(self._step_api_rewards)
-            if outcome_score >= 1.0:
-                new_reward = 1.0 + 0.3 * max(0.0, _cov - 0.5)
-                response += f"\n[Note] complete_task outcome={original_outcome:.2f}>=1.0, cov={_cov:.2f}, bonus +{new_reward:.2f}."
-            elif outcome_score >= 0.6:
-                new_reward = 0.3 + 0.3 * _cov
-                response += f"\n[Note] complete_task outcome={original_outcome:.2f} in [0.6,1.0), cov={_cov:.2f}, reward +{new_reward:.2f}."
-            elif outcome_score >= 0.3:
-                new_reward = -0.2 + 0.4 * _cov
-                response += f"\n[Note] complete_task outcome={original_outcome:.2f} in [0.3,0.6), cov={_cov:.2f}, reward {new_reward:+.2f}."
-            else:
-                _base = -1.5 if _n_api <= 5 else -1.0
-                new_reward = _base * (1.0 - 0.5 * _cov)
+            new_reward = _terminal_action_score(outcome_score, _n_api)
+            if new_reward < 0:
                 early_completion_punished = True
-                response += f"\n[Note] complete_task outcome={original_outcome:.2f}<0.3, cov={_cov:.2f}, steps={_n_api}, penalty {new_reward:.2f} (base {_base} * cov-softened)."
+            response += (
+                f"\n[Note] complete_task R={1 if outcome_score >= 1.0 else 0}, "
+                f"steps={_n_api}, terminal={new_reward:+.1f}."
+            )
 
             self._step_api_rewards[complete_task_step_idx] = new_reward
             self.total_process_reward = self.total_process_reward - old_reward + new_reward
@@ -1538,8 +1509,7 @@ from anytool_agent.module.task_manager.rewards.db_diff_utils import compare_crit
 
 def _lenient_gates_enabled() -> bool:
     """Soften synthetic-judge completion/answer hard gates into partial-credit
-    penalties. On by default; set AE_LENIENT_GATES=0 to restore legacy hard-zero
-    behaviour (used for A18 ablation/control)."""
+    penalties. On by default; set AE_LENIENT_GATES=0 to restore hard-zero gates."""
     import os
     return os.environ.get("AE_LENIENT_GATES", "1") not in ("0", "false", "False")
 
@@ -1551,6 +1521,19 @@ def _gate_factor(env_key: str, default: float) -> float:
     except (TypeError, ValueError):
         return default
 
+
+
+def _terminal_action_score(outcome_score: float, n_steps: int) -> float:
+    """Table 4 terminal credit. Success is environment outcome R = 1.
+
+    A failed submission scores -1.0, or -1.5 when it happens within 5 steps.
+    complete_task has no extra coverage bonus.
+    """
+    if float(outcome_score) >= 1.0:
+        return 1.0
+    if int(n_steps) <= 5:
+        return -1.5
+    return -1.0
 
 
 def _should_punish_early_complete_task(
@@ -1585,20 +1568,6 @@ def _finalize_env_outcome_reward(
         else len(calculator._step_api_rewards) - 1
     )
 
-    _hit_gt_union_preview: Set[str] = set()
-    for _step_hits in calculator._step_hit_gt_apis:
-        _hit_gt_union_preview.update(_step_hits)
-    _expanded_gt_apis_preview: Set[str] = set(calculator.gt_apis)
-    if _expanded_gt_apis_preview:
-        _expanded_gt_apis_preview.add("apis.api_docs.show_app_descriptions")
-        if calculator.gt_app_names:
-            _expanded_gt_apis_preview.add("apis.api_docs.show_api_descriptions")
-            _expanded_gt_apis_preview.add("apis.api_docs.show_api_doc")
-    _gt_cov_preview: float = (
-        len(_hit_gt_union_preview) / len(_expanded_gt_apis_preview)
-        if _expanded_gt_apis_preview else 0.0
-    )
-
     early_completion_punished = False
     if _should_punish_early_complete_task(calculator, called_complete_task):
         outcome_score = 0.0
@@ -1606,17 +1575,9 @@ def _finalize_env_outcome_reward(
         response = (response or "") + "\n[Note] complete_task with zero API steps → outcome=0."
     elif called_complete_task and len(calculator._step_api_rewards) > 0:
         old_reward = calculator._step_api_rewards[complete_task_step_idx]
-        _cov = _gt_cov_preview
         _n_api = len(calculator._step_api_rewards)
-        if outcome_score >= 1.0:
-            new_reward = 1.0 + 0.3 * max(0.0, _cov - 0.5)
-        elif outcome_score >= 0.6:
-            new_reward = 0.3 + 0.3 * _cov
-        elif outcome_score >= 0.3:
-            new_reward = -0.2 + 0.4 * _cov
-        else:
-            _base = -1.5 if _n_api <= 5 else -1.0
-            new_reward = _base * (1.0 - 0.5 * _cov)
+        new_reward = _terminal_action_score(outcome_score, _n_api)
+        if new_reward < 0:
             early_completion_punished = True
         calculator._step_api_rewards[complete_task_step_idx] = new_reward
         calculator.total_process_reward = (

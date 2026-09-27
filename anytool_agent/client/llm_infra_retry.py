@@ -60,7 +60,7 @@ def default_model_chain(primary: str) -> list[str]:
         return dedupe_models([primary, *extras])
     fallback = os.environ.get(
         "LLM_INFRA_FALLBACK_MODELS",
-        "qwen3-max,qwen3.7-plus,qwen3-235b-a22b-instruct-2507",
+        "qwen3-max,qwen-plus,qwen3-235b-a22b-instruct-2507",
     )
     extras = [x.strip() for x in fallback.split(",") if x.strip()]
     return dedupe_models([primary, *extras])
