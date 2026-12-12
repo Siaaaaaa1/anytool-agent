@@ -38,10 +38,7 @@ nav{gap:clamp(18px,3.2vw,46px)}
 .intro{display:grid;grid-template-columns:55fr 45fr;align-items:center;padding:clamp(34px,4.2vw,64px) 0 32px}
 .identity{z-index:1;min-width:0}
 .label{font:500 12px/1.45 var(--mono);text-transform:uppercase;letter-spacing:.095em}
-.overline{color:var(--blue);display:flex;gap:12px;align-items:center}
-.overline:before{content:"";width:8px;height:8px;background:#ee801c;transform:rotate(45deg);margin-right:2px}
-.overline span{color:#8594aa}
-h1{font-size:clamp(61px,7.32vw,101px);letter-spacing:-.068em;line-height:1.12;margin:14px 0 20px;white-space:nowrap}
+h1{font-size:clamp(61px,7.32vw,101px);letter-spacing:-.068em;line-height:1.12;margin:0 0 20px;white-space:nowrap}
 h1 em{letter-spacing:-.069em}
 .subtitle{font-size:clamp(20px,1.92vw,27px);font-weight:550;letter-spacing:-.036em;line-height:1.27;max-width:23em;text-wrap:balance}
 .subtitle span{white-space:nowrap}
@@ -276,7 +273,7 @@ footer .brand{margin-right:auto;font-size:17px}
   .mast nav{order:3;justify-content:space-between;width:100%;font-size:14px;gap:10px}
   .intro{grid-template-columns:minmax(0,1fr);padding:39px 0 23px}
   .label{font-size:11px}
-  h1{font-size:11.8vw;margin:12px 0 17px}
+  h1{font-size:11.8vw;margin:0 0 17px}
   .subtitle{font-size:clamp(19px,4.4vw,23px);line-height:1.32}
   .abstract{font-size:16px;margin:19px 0 23px}
   .identity{padding:0}
