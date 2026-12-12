@@ -4,7 +4,7 @@
 
 **API-Guided Tool Use for Data-Scarce Ecosystems via Execution-Grounded Policy Optimization**
 
-[Paper](https://arxiv.org/abs/2612.12533) · [PDF](https://arxiv.org/pdf/2612.12533) · [Project page source](docs/index.html) · [BibTeX](CITATION.bib) · [Chinese README](README.zh-CN.md)
+[Paper](https://arxiv.org/abs/2612.12533) · [PDF](https://arxiv.org/pdf/2612.12533) · [Project page](https://siaaaaaa1.github.io/anytool-agent/) · [BibTeX](CITATION.bib) · [Chinese README](README.zh-CN.md)
 
 AnyTool-Agent builds tasks from API specifications, verifies demonstrations in a sandbox and uses execution feedback to assign credit to individual actions. This release follows the **Qwen3.5-9B training and evaluation procedure on AppWorld** with curated training inputs. No teacher API key is required for the default run.
 
@@ -92,4 +92,4 @@ To generate a new dataset, set `DASHSCOPE_API_KEY` privately and add `--regenera
 
 Please cite [AnyTool-Agent](CITATION.bib) and acknowledge [AppWorld](https://github.com/StonyBrookNLP/appworld) when using the benchmark. The training bundle follows [AppWorld's encrypted redistribution terms](https://github.com/StonyBrookNLP/appworld#-license). Keep decrypted files and run outputs private. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-Open [docs/index.html](docs/index.html) locally or serve `/docs` with GitHub Pages. Run `python -m unittest discover -s tests -v` for the dependency-free tests.
+To preview the project page locally, open [docs/index.html](docs/index.html). Run `python -m unittest discover -s tests -v` for the dependency-free tests.

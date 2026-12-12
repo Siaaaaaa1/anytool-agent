@@ -4,7 +4,7 @@
 
 **API-Guided Tool Use for Data-Scarce Ecosystems via Execution-Grounded Policy Optimization**
 
-[论文](https://arxiv.org/abs/2612.12533) · [PDF](https://arxiv.org/pdf/2612.12533) · [项目页源码](docs/index.html) · [BibTeX](CITATION.bib) · [English](README.md)
+[论文](https://arxiv.org/abs/2612.12533) · [PDF](https://arxiv.org/pdf/2612.12533) · [项目主页](https://siaaaaaa1.github.io/anytool-agent/) · [BibTeX](CITATION.bib) · [English](README.md)
 
 AnyTool-Agent 从 API 规范出发构造任务，在沙箱中验证示范轨迹，再根据执行反馈分配每个动作的训练信号。本仓库沿用 **Qwen3.5-9B 在 AppWorld 上的训练与评估流程**，默认使用随仓库提供的精选训练数据，无需教师模型密钥。
 
@@ -92,4 +92,4 @@ third_party/verl/.venv/bin/python train.py --stage evaluate \
 
 引用信息见 [AnyTool-Agent](CITATION.bib)。使用基准时请同时注明 [AppWorld](https://github.com/StonyBrookNLP/appworld)。训练数据包遵循 [AppWorld 的加密分发要求](https://github.com/StonyBrookNLP/appworld#-license)，请勿公开解密后的数据和运行产物。其他依赖见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
-项目页可直接打开 [docs/index.html](docs/index.html)，也可通过 GitHub Pages 发布 `/docs`。执行 `python -m unittest discover -s tests -v` 可运行无需额外依赖的测试。
+在本地打开 [docs/index.html](docs/index.html) 即可预览项目主页。执行 `python -m unittest discover -s tests -v` 可运行无需额外依赖的测试。
