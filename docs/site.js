@@ -3,16 +3,28 @@
 const one = selector => document.querySelector(selector);
 const all = selector => document.querySelectorAll(selector);
 
-// GitHub project pages can use any owner or repository name.
+const chinese = document.documentElement.lang === 'zh-CN';
+const language = one('[data-language]');
+const local = location.protocol === 'file:';
+if (!local) language.href = chinese ? '../' : 'zh/';
+
+function syncLanguageLink() {
+  language.hash = location.hash;
+}
+syncLanguageLink();
+window.addEventListener('hashchange', syncLanguageLink);
+
+// Resolve the project root on both language routes, including forks.
 const host = location.hostname.match(/^([A-Za-z0-9-]+)\.github\.io$/);
 if (host) {
-  const name = location.pathname.split('/').filter(Boolean)[0];
-  const repo = name && name !== 'index.html' ? name : location.hostname;
+  const project = location.pathname.split('/').filter(Boolean)[0];
+  const repo = !project || project === 'index.html' || project === 'zh' ? location.hostname : project;
   const url = 'https://github.com/' + host[1] + '/' + encodeURIComponent(repo);
+  const readme = one('[data-readme]');
+  readme.href = readme.href.replace(one('[data-repo]').href, url);
   one('[data-repo]').href = url;
-  one('[data-readme]').href = url + '#quickstart';
-} else if (location.protocol === 'file:') {
-  one('[data-readme]').href = '../README.md#quickstart';
+} else if (local) {
+  one('[data-readme]').href = chinese ? '../../README.zh-CN.md' : '../README.md#quickstart';
 }
 
 function select(group, update) {
@@ -25,45 +37,69 @@ function select(group, update) {
   }
 }
 
-select('[data-case]', button => {
-  const missed = button.dataset.case === 'partial';
-  one('.demo').classList.toggle('partial', missed);
-  one('#case-story').textContent = missed
-    ? 'The agent reviews four playlists on the first page and misses the last two.'
-    : 'The agent checks the next page and reviews all six eligible playlists.';
-  one('#outcome').textContent = missed ? '−0.75' : '+0.25';
-  one('#credit').textContent = missed ? '−0.58' : '+0.32';
-  one('#case-note').textContent = missed
-    ? 'The task fails. The reviews it did submit were valid, so those actions receive a smaller penalty than the trajectory average.'
-    : 'Six of eight rollouts succeed. In this successful rollout, the review action receives more credit than the trajectory average.';
-});
+// The records are fictional. Both contacts have the same display name.
+const requests = [...all('.bills li')];
+const pending = requests.filter(item => item.dataset.status === 'pending' && item.dataset.month === '5');
+const coworker = one('[data-coworker]');
+const coworkerEmail = coworker.querySelector('small').textContent;
+const names = new Map([...all('[data-contact]')].map(contact =>
+  [contact.querySelector('small').textContent, contact.querySelector('strong').textContent]
+));
+const expected = pending.filter(item => item.dataset.email === coworkerEmail);
+const reminder = one('#reminders li').cloneNode(true);
+const check = one('.match svg').cloneNode(true);
 
-// Rows follow Tables 3 and 1. Columns are avg@4 and best@4, in percent.
-const results = {
-  aw9: [[55.21, 80.95], [75.15, 91.67], [80.36, 92.26]],
-  bf4: [[42.75, 61.50], [49.75, 70.25], [57.13, 74.00]],
-};
-const setting = one('#setting');
-const appNote = one('#setting-note').textContent;
-function draw() {
-  const metric = one('[data-metric][aria-pressed="true"]');
-  const name = setting.selectedOptions[0].textContent;
-  const description = name + ', ' + metric.textContent;
-  one('#caption').textContent = description;
-  const scores = results[setting.value];
-  all('.chart tbody tr').forEach((row, i) => {
-    const value = scores[i][metric.dataset.metric].toFixed(2) + '%';
-    row.querySelector('.number').textContent = value;
-    row.querySelector('i').style.setProperty('--v', value);
-  });
-  const note = setting.value === 'aw9' ? appNote
-    : 'Table 1 · Official BFCL multi-turn, 800 instances. The training code here targets AppWorld.';
-  one('#setting-note').textContent = note;
-  one('#setting-note').setAttribute('aria-label', description + '. ' + note);
+function cents(items) {
+  return items.reduce((sum, item) => sum + Number(item.dataset.cents), 0);
 }
-select('[data-metric]', draw);
-setting.addEventListener('change', draw);
-draw();
+
+function simulate(strategy) {
+  const byName = strategy === 'name';
+  const merge = strategy === 'merge';
+  const matches = byName
+    ? pending.filter(item => names.get(item.dataset.email) === names.get(coworkerEmail))
+    : expected;
+  const entries = merge ? [matches] : matches.map(item => [item]);
+  one('.example').dataset.strategy = strategy;
+
+  for (const item of requests) {
+    const matched = matches.includes(item);
+    item.classList.toggle('included', matched);
+    item.classList.toggle('mistake', matched && !expected.includes(item));
+    item.querySelector('.match').replaceChildren(matched ? check.cloneNode(true) : '–');
+  }
+
+  const count = one('[data-count]');
+  count.textContent = entries.length + ' ' + (entries.length === 1 ? count.dataset.one : count.dataset.many);
+  const total = cents(matches);
+  one('[data-total]').textContent = '$' + (total / 100).toFixed(2);
+
+  const tasks = entries.map(group => {
+    const cost = cents(group);
+    const task = reminder.cloneNode(true);
+    task.querySelector('.cost').textContent = '$' + (cost / 100).toFixed(2);
+    task.classList.toggle('mistake', group.length !== 1 || !expected.includes(group[0]));
+    return task;
+  });
+  one('#reminders').replaceChildren(...tasks);
+  const passed = entries.length === expected.length &&
+    expected.every(item => entries.some(group => group.length === 1 && group[0] === item));
+  one('[data-pass]').hidden = !passed;
+  one('[data-fail]').hidden = passed;
+  one('#reward').textContent = passed ? 'R = 1' : 'R = 0';
+  for (const story of all('[data-story]')) story.hidden = story.dataset.story !== strategy;
+}
+select('[data-case]', button => simulate(button.dataset.case));
+
+// Both plots read their values from the corresponding AppWorld table cells.
+select('[data-metric]', button => {
+  for (const cell of all('.chart .number')) {
+    const value = cell.dataset[button.dataset.metric] + '%';
+    cell.textContent = value;
+    cell.closest('tr').querySelector('.track i').style.setProperty('--v', value);
+  }
+  for (const caption of all('[data-caption]')) caption.textContent = button.textContent;
+});
 
 // The links open the full-resolution images when native dialogs are unavailable.
 const viewer = one('#figure-viewer');
@@ -71,10 +107,11 @@ if (typeof viewer.showModal === 'function') {
   const pane = one('.viewer-image');
   const image = pane.querySelector('img');
   const zoom = one('[data-zoom]');
+  const zoomLabel = zoom.textContent;
 
   function setZoom(enlarged, x = 0, y = 0) {
     pane.classList.toggle('zoomed', enlarged);
-    zoom.textContent = enlarged ? 'Fit to screen' : 'Zoom in';
+    zoom.textContent = enlarged ? zoom.dataset.fit : zoomLabel;
     pane.scrollTo(x * image.clientWidth - pane.clientWidth / 2,
                   y * image.clientHeight - pane.clientHeight / 2);
   }
@@ -120,20 +157,21 @@ if (typeof viewer.showModal === 'function') {
 
 for (const button of all('[data-copy]')) {
   const label = button.querySelector('span');
+  const original = label.textContent;
   label.setAttribute('aria-live', 'polite');
   button.addEventListener('click', async () => {
     const target = document.getElementById(button.dataset.copy);
     try {
       await navigator.clipboard.writeText(target.textContent);
-      label.textContent = 'Copied';
+      label.textContent = button.dataset.copied;
     } catch {
       const range = document.createRange();
       range.selectNodeContents(target);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      label.textContent = document.execCommand('copy') ? 'Copied' : 'Select and copy';
+      label.textContent = document.execCommand('copy') ? button.dataset.copied : button.dataset.manual;
     }
-    setTimeout(() => { label.textContent = 'Copy'; }, 2100);
+    setTimeout(() => { label.textContent = original; }, 2100);
   });
 }

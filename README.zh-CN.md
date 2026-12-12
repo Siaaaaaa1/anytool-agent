@@ -4,7 +4,7 @@
 
 **API-Guided Tool Use for Data-Scarce Ecosystems via Execution-Grounded Policy Optimization**
 
-[论文](https://arxiv.org/abs/2612.12533) · [PDF](https://arxiv.org/pdf/2612.12533) · [项目主页](https://siaaaaaa1.github.io/anytool-agent/) · [BibTeX](CITATION.bib) · [English](README.md)
+[论文](https://arxiv.org/abs/2612.12533) · [PDF](https://arxiv.org/pdf/2612.12533) · [中文项目主页](https://siaaaaaa1.github.io/anytool-agent/zh/) · [BibTeX](CITATION.bib) · [English](README.md)
 
 AnyTool-Agent 从 API 规范出发构造任务，在沙箱中验证示范轨迹，再根据执行反馈分配每个动作的训练信号。本仓库沿用 **Qwen3.5-9B 在 AppWorld 上的训练与评估流程**，默认使用随仓库提供的精选训练数据，无需教师模型密钥。
 
