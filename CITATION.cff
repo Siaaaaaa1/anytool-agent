@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "Please cite the accompanying manuscript when using this code."
+title: "AnyTool-Agent: API-Guided Tool Use for Data-Scarce Ecosystems via Execution-Grounded Policy Optimization"
+authors:
+  - given-names: Haowen
+    family-names: Gao
+  - given-names: Shasha
+    family-names: Guo
+  - given-names: Liang
+    family-names: Pang
+  - given-names: Haoran
+    family-names: Chen
+  - given-names: Zhaoyang
+    family-names: Liu
+  - given-names: Huawei
+    family-names: Shen
+  - given-names: Xueqi
+    family-names: Cheng
+type: software
+repository-code: "https://github.com/Siaaaaaa1/anytool-agent"
+url: "https://arxiv.org/abs/2612.12533"
+preferred-citation:
+  type: article
+  journal: "arXiv preprint arXiv:2612.12533"
+  title: "AnyTool-Agent: API-Guided Tool Use for Data-Scarce Ecosystems via Execution-Grounded Policy Optimization"
+  authors:
+    - given-names: Haowen
+      family-names: Gao
+    - given-names: Shasha
+      family-names: Guo
+    - given-names: Liang
+      family-names: Pang
+    - given-names: Haoran
+      family-names: Chen
+    - given-names: Zhaoyang
+      family-names: Liu
+    - given-names: Huawei
+      family-names: Shen
+    - given-names: Xueqi
+      family-names: Cheng
+  year: 2026
+  url: "https://arxiv.org/abs/2612.12533"

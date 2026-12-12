@@ -1,0 +1,8 @@
+# Modified for this distribution: reduced documentation and English text.
+defaults:
+- ../optim@optim: torchtitan
+- ../engine@torchtitan: torchtitan
+- actor
+- _self_
+_target_: verl.workers.config.TorchTitanActorConfig
+strategy: torchtitan

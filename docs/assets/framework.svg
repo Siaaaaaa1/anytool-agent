@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 614 536" fill="none">
+  <title>From API specifications to action-level credit</title>
+  <desc>Four tools share a catalog. A path through them is executed and replayed, and actions receive individual advantages during policy training.</desc>
+  <defs>
+    <path id="plane" d="M62 152 Q52 147 62 142 L287 28 Q297 23 307 28 L532 142 Q542 147 532 152 L307 266 Q297 271 287 266Z"/>
+    <clipPath id="border"><use xlink:href="#plane"/></clipPath>
+    <pattern id="grid" width="60" height="30.4" patternUnits="userSpaceOnUse" x="297" y="147">
+      <path d="M0 0 60 30.4M0 30.4 60 0" stroke="#254cc2" stroke-width="0.75" opacity=".33"/>
+    </pattern>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1.1" fill="#244dc5"/>
+    </pattern>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M-1 1 1-1M0 6 6 0M5 7 7 5" stroke="#173caa" stroke-width="1.05"/>
+    </pattern>
+    <g id="tile" stroke="#163da9" stroke-width="1.7" stroke-linejoin="round">
+      <path fill="#143699" opacity=".18" stroke="none" d="m-56 8 56-29 63 32-56 29z"/>
+      <path fill="#6c93ec" d="M-53-9v11q0 3 6 6l38 19q9 5 18 0L47 8q6-3 6-6V-9Z"/>
+      <path fill="#214fce" d="M0 18v11q5 0 9-2L47 8q6-3 6-6V-9Z"/>
+      <path fill="#fffefa" d="M-48-14l39-20q9-4 18 0l39 20q10 5 0 10L9 16q-9 4-18 0L-48-4q-10-5 0-10Z"/>
+    </g>
+    <g id="ring">
+      <ellipse rx="12" ry="6" fill="#fffbf3" stroke="#1945bd" stroke-width="2.2"/>
+      <ellipse rx="5.6" ry="2.8" fill="#1945bd"/>
+    </g>
+    <g id="orange">
+      <ellipse rx="12" ry="6" fill="#fff6de" stroke="#bb5008" stroke-width="2"/>
+      <ellipse rx="6.7" ry="3.4" fill="#fb8823"/>
+    </g>
+    <g id="corner" stroke="#8da0c9" stroke-width="1"><path d="M-5 0H5M0-5V5"/></g>
+    <g id="side">
+      <path d="M57 147V158Q57 161 62 163L287 277Q297 282 307 277L532 163Q537 161 537 158V147" fill="#90abea" stroke="#183fa9" stroke-width="1.6"/>
+      <path d="M297 269V279.5L307 277 532 163Q537 161 537 158V147Z" fill="#234ab9"/>
+    </g>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g opacity=".65">
+      <use xlink:href="#corner" x="52" y="51"/><use xlink:href="#corner" x="52" y="466"/>
+      <use xlink:href="#corner" x="540" y="51"/><use xlink:href="#corner" x="540" y="466"/>
+      <path d="m27 386 540-274M27 112l540 274M297 8v506" stroke="#94a8d1" stroke-dasharray="3 6"/>
+    </g>
+    <use xlink:href="#plane" transform="translate(9 250)" fill="url(#dots)" opacity=".5"/>
+    <g transform="translate(0 226)">
+      <use xlink:href="#side"/>
+      <use xlink:href="#plane" fill="#244ec4" stroke="#133791" stroke-width="1.6"/>
+      <g clip-path="url(#border)" stroke="#86acff" opacity=".45">
+        <path d="m-3 101 300 152 300-152M-3 70l300 152 300-152M-3 40l300 152L597 40M-3 10l300 152L597 10M-3-20l300 152L597-20"/>
+        <path d="M57 147 297 25l240 122M57 177 297 56l240 121M57 208 297 86l240 122M57 238l240-122 240 122M57 268l240-122 240 122"/>
+      </g>
+      <g stroke="#c6d9ff" stroke-width="1.3">
+        <path d="m146 174 118 60 170-86M177 158l86 44 139-70" stroke-dasharray="3 5"/>
+      </g>
+      <path d="m155 169 61 31 27-14 22 11 62-32 20 11 58-30 28 14" stroke="#fff" stroke-width="2.1"/>
+      <g transform="matrix(1 -.507 0 1 0 13)" stroke="#f5f8ff" stroke-width="8">
+        <path d="M275 356v-9M292 356v-22M309 356v-17M326 356v-42M343 356v-32M360 356v-16M377 356v-28" stroke-linecap="butt"/>
+        <path d="M326 356v-42" stroke="#ffa13b" stroke-linecap="butt"/>
+      </g>
+      <g fill="#ff9d33" stroke="#fff" stroke-width="2">
+        <ellipse cx="155" cy="169" rx="7" ry="4"/><ellipse cx="216" cy="200" rx="7" ry="4"/>
+        <ellipse cx="433" cy="160" rx="7" ry="4"/>
+      </g>
+    </g>
+    <path d="M57 147v226M537 147v226M297 269v226M177 208v226M417 208v226" stroke="#375cbf" stroke-dasharray="4 5" stroke-width="1.1" opacity=".8"/>
+    <g transform="translate(0 113)">
+      <use xlink:href="#side"/>
+      <use xlink:href="#plane" fill="#e5edff" fill-opacity=".97" stroke="#1e46b7" stroke-width="1.6"/>
+      <use xlink:href="#plane" fill="url(#grid)"/>
+      <g stroke-width="2" stroke="#7397e7" stroke-dasharray="5 5">
+        <path d="m116 147 121 61 91-46 59 30 91-45M147 132l119 60 60-30M387 192l-90 46-60-30"/>
+      </g>
+      <g stroke="#1945bd" stroke-width="3.4">
+        <path d="m147 162 120 61 61-31 29 15 91-45"/>
+        <path d="m267 223 60 30 60-30" opacity=".4"/>
+      </g>
+      <path d="m267 223 60-31 30 15" stroke="#f17b20" stroke-width="4.3"/>
+      <use xlink:href="#ring" x="147" y="162"/>
+      <use xlink:href="#ring" x="206" y="192"/>
+      <use xlink:href="#orange" x="267" y="223"/>
+      <use xlink:href="#orange" x="327" y="192"/>
+      <use xlink:href="#orange" x="357" y="207"/>
+      <use xlink:href="#ring" x="448" y="162"/>
+    </g>
+    <g stroke="#244dc5" stroke-width="1.3" stroke-dasharray="4 5">
+      <path d="M147 163v112M448 163v112M206 192v113M387 192v110"/>
+    </g>
+    <use xlink:href="#side"/>
+    <use xlink:href="#plane" fill="#f4f7ff" stroke="#163da9" stroke-width="1.8"/>
+    <use xlink:href="#plane" fill="url(#grid)" opacity=".73"/>
+    <g stroke="#1e4dca" stroke-width="2.3">
+      <path d="m148 131 89 46 121-61 90 46M148 162l89-46 121 61 90-46M238 87l119 60-60 30-60-30 120-60"/>
+      <path d="m239 86-60 31m176 0 59 30m-236 0 119 60 119-60" stroke-dasharray="4 5" opacity=".6"/>
+    </g>
+    <use xlink:href="#ring" x="148" y="131"/><use xlink:href="#ring" x="448" y="131"/>
+    <use xlink:href="#ring" x="148" y="162"/><use xlink:href="#ring" x="448" y="162"/>
+    <g transform="translate(297 86)">
+      <use xlink:href="#tile"/>
+      <g transform="matrix(1 .507 -1 .507 0 -10)" stroke="#1e4dca" stroke-width="3.2">
+        <rect x="-17" y="-13" width="34" height="26" rx="3"/>
+        <path d="M-16-11 0 2l16-13M-16 11l11-12M16 11 5-1"/>
+      </g>
+    </g>
+    <g transform="translate(203 145)">
+      <use xlink:href="#tile"/>
+      <g transform="matrix(1 .507 -1 .507 0 -10)" stroke="#1e4dca" stroke-width="3.2">
+        <path d="M-11-17h20l6 6v28h-26zM-15-10h7m-7 9h7m-7 9h7M-2-6h10M-2 1h10M-2 8h6"/>
+      </g>
+    </g>
+    <g transform="translate(391 145)">
+      <use xlink:href="#tile"/>
+      <g transform="matrix(1 .507 -1 .507 0 -9)" fill="#1e4dca">
+        <circle r="19"/>
+        <path d="M-6 8V-7l15-4V4M-6-3 9-7" stroke="#fff" stroke-width="2.7"/>
+        <g fill="#fff"><ellipse cx="-9" cy="8" rx="4.5" ry="3.4"/><ellipse cx="6" cy="4" rx="4.5" ry="3.4"/></g>
+      </g>
+    </g>
+    <g transform="translate(297 149)">
+      <path d="M-27-6 0 8 27-6v13L0 21-27 7Z" fill="#ee741a" stroke="#a44b0c" stroke-width="1.6"/>
+      <path d="M-27-6 0-20 27-6 0 8Z" fill="#ffaf50" stroke="#a44b0c" stroke-width="1.6"/>
+      <path d="m-10-6 7 4 13-7" stroke="#fff" stroke-width="3.3"/>
+    </g>
+    <g transform="translate(297 210)">
+      <use xlink:href="#tile"/>
+      <g transform="matrix(1 .507 -1 .507 0 -10)" stroke="#1e4dca" stroke-width="3.3">
+        <circle r="18"/><path d="M6-8h-8c-7 0-8 8 0 8h4c8 0 7 8 0 8h-9M0-13v26"/>
+      </g>
+    </g>
+    <g stroke="#284c9c" stroke-width="1.25">
+      <path d="M398 92l51-45h66M454 282l48-52h78M390 437l55 34h105"/>
+      <g fill="#244dc5" stroke="white" stroke-width="2">
+        <circle cx="398" cy="92" r="4.2"/><circle cx="454" cy="282" r="4.2"/><circle cx="390" cy="437" r="4.2"/>
+      </g>
+    </g>
+    <g font-family="ui-monospace, 'Courier New', monospace" font-weight="bold" font-size="14" letter-spacing="1" fill="#163786">
+      <text x="449" y="38">API SPECS</text><text x="502" y="221">REPLAY</text><text x="449" y="492">ACTION CREDIT</text>
+    </g>
+    <g stroke="#2348ad" stroke-width="1.5">
+      <path d="M22 175v56m-4-4 4 4 4-4M22 287v56m-4-4 4 4 4-4"/>
+    </g>
+  </g>
+</svg>

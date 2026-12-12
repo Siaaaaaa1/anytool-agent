@@ -1,50 +1,37 @@
-# Python
+.env
+.env.*
+.venv*/
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-*.egg-info/
-.eggs/
-dist/
-build/
-
-# Virtual environments
-venv/
-env/
-.venv/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# OS
+.ruff_cache/
+.pytest_cache/
 .DS_Store
-Thumbs.db
-
-# Training artifacts
-checkpoints/
-wandb/
-logs/
-runs/
-experiments/
-outputs/
-debug_bundles/
-tmp/
+/inputs/
+/data/
+/models/
+/runs/
+/experiments/
+/outputs/
+/checkpoints/
+/wandb/
+/runtime/data/
+/runtime/outputs/
+*.safetensors
+*.pt
 *.log
 
-# Model weights & data (do not track large files)
-*.pt
-*.bin
-*.safetensors
-*.tar.gz
-*.zip
+/.appworld/
+/.hydra/
+/third_party/verl/*.egg-info/
+/third_party/verl/build/
 
-# Environment
-.env
-jieba.cache
-
-# Jupyter
-.ipynb_checkpoints/
+# Local AppWorld records, token caches and service artifacts
+*.jsonl
+*.npz
+**/inputs/catalog/
+**/inputs/sft/
+**/inputs/rl/
+**/catalog/task_app_labels_train.json
+**/catalog/appworld_tool_manual.json
+**/checks/counterexamples.json
+**/inputs/checksums.json

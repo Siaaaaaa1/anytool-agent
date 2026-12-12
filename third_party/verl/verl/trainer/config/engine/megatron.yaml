@@ -1,0 +1,52 @@
+# Modified for this distribution: reduced documentation and English text.
+_target_: verl.workers.config.McoreEngineConfig
+param_offload: false
+optimizer_offload: false
+tensor_model_parallel_size: 1
+expert_model_parallel_size: 1
+expert_tensor_parallel_size: null
+pipeline_model_parallel_size: 1
+virtual_pipeline_model_parallel_size: null
+context_parallel_size: 1
+sequence_parallel: true
+use_distributed_optimizer: true
+use_dist_checkpointing: false
+dist_checkpointing_path: null
+dynamic_context_parallel: false
+max_seqlen_per_dp_cp_rank: null
+dist_checkpointing_prefix: ''
+dist_ckpt_optim_fully_reshardable: false
+distrib_optim_fully_reshardable_mem_efficient: false
+entropy_from_logits_with_chunking: false
+entropy_from_logits_chunk_size: 2048
+seed: 42
+override_ddp_config: {}
+override_transformer_config:
+  recompute_granularity: null
+  recompute_modules:
+  - core_attn
+  recompute_method: null
+  recompute_num_layers: null
+  attention_backend: flash
+override_mcore_model_config: {}
+use_mbridge: true
+use_remove_padding: true
+pad_bshd_to_minibatch_max: true
+pad_to_length: false
+pad_to_length_bucket: 512
+use_megatron_fsdp: false
+forward_only: false
+dtype: bfloat16
+router_replay:
+  _target_: verl.workers.config.EngineRouterReplayConfig
+  mode: disabled
+  record_file: null
+  replay_file: null
+qat:
+  _target_: verl.workers.config.QATEngineConfig
+  enable: false
+  mode: fp8
+  group_size: 16
+  ignore_patterns:
+  - lm_head
+  - '*mlp.gate'

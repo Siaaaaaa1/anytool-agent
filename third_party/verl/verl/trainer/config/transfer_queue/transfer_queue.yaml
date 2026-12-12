@@ -1,0 +1,18 @@
+# Modified for this distribution: reduced documentation and English text.
+enable: false
+backend:
+  storage_backend: SimpleStorage
+  SimpleStorage:
+    total_storage_size: null
+    num_data_storage_units: 8
+    ssd_offload:
+      enabled: false
+      path: null
+      threshold_bytes: 1048576
+  MooncakeStore:
+    auto_init: false
+    metadata_server: P2PHANDSHAKE
+    master_server_address: localhost:50124
+    global_segment_size: 4294967296
+    local_buffer_size: 1073741824
+    hard_pin: true

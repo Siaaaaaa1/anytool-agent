@@ -1,0 +1,496 @@
+# Modified for this distribution: reduced documentation and English text.
+# Copyright 2024 Bytedance Ltd. and/or its affiliates
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+import asyncio
+import concurrent.futures
+import threading
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any, AsyncGenerator, Generator
+
+import ray
+import torch
+
+from verl.single_controller.base import Worker
+from verl.single_controller.base.decorator import Dispatch, register
+from verl.single_controller.ray import RayClassWithInitArgs, RayWorkerGroup
+from verl.utils.distributed import initialize_global_process_group_ray
+from verl.utils.import_utils import import_external_libs
+from verl.utils.ray_utils import auto_await
+from verl.workers.config import CheckpointEngineConfig, HFModelConfig, RolloutConfig
+from verl.workers.rollout import BaseRollout, RolloutReplica, get_rollout_class
+from verl.workers.rollout.utils import ensure_async_iterator
+
+@dataclass
+class TensorMeta:
+    name: str
+
+    shape: torch.Size
+
+    dtype: torch.dtype
+
+    chunk_offset: int
+
+    chunk_size: int
+
+    offset: int
+
+class CheckpointEngineRegistry:
+
+    _registry: dict[str, type["CheckpointEngine"]] = {}
+
+    _import_errors: dict[str, ImportError] = {}
+
+    def register(backend: str):
+
+        def wrapper(cls: type["CheckpointEngine"]):
+            CheckpointEngineRegistry._registry[backend] = cls
+            return cls
+
+        return wrapper
+
+    @classmethod
+    def record_import_error(cls, module: str, error: ImportError):
+
+        cls._import_errors[module] = error
+
+    @classmethod
+    def get(cls, backend: str) -> type["CheckpointEngine"]:
+
+        if backend not in cls._registry:
+            message = f"Checkpoint engine {backend} not registered, registered backends: {sorted(cls._registry)}"
+            if cls._import_errors:
+                unavailable = ", ".join(f"{module}: {error}" for module, error in sorted(cls._import_errors.items()))
+                message += f". Engine modules that failed to import: {unavailable}"
+            raise ValueError(message)
+        return cls._registry[backend]
+
+    @classmethod
+    def new(cls, backend: str, *args, **kwargs) -> "CheckpointEngine":
+
+        return cls.get(backend)(*args, **kwargs)
+
+class CheckpointEngine(ABC):
+
+    support_publish_weights = False
+
+    wire_format = "named_tensors"
+
+    @abstractmethod
+    def prepare(self) -> dict[str, Any]:
+
+        raise NotImplementedError
+
+    @classmethod
+    @abstractmethod
+    def build_topology(
+        cls, actor_wg_world_size: int, rollout_world_size: int, metadata: list[dict]
+    ) -> tuple[dict[str, list[Any]], dict[str, list[Any]]]:
+
+        raise NotImplementedError
+
+    @abstractmethod
+    def init_process_group(self, **kwargs):
+
+        raise NotImplementedError
+
+    @abstractmethod
+    def finalize(self):
+
+        raise NotImplementedError
+
+    @abstractmethod
+    async def send_weights(
+        self,
+        weights: Generator[tuple[str, torch.Tensor], None, None],
+        global_steps: int | None = None,
+    ):
+
+        raise NotImplementedError
+
+    @abstractmethod
+    async def receive_weights(
+        self,
+        global_steps: int | None = None,
+    ) -> Generator[tuple[str, torch.Tensor], None, None]:
+
+        raise NotImplementedError
+
+class CheckpointEngineWithCache(CheckpointEngine):
+
+    @abstractmethod
+    async def get_weights(self) -> Generator[tuple[str, torch.Tensor], None, None]:
+
+        raise NotImplementedError
+
+@CheckpointEngineRegistry.register("naive")
+class ColocatedCheckpointEngine(CheckpointEngine):
+
+    def __init__(self, bucket_size: int, is_master: bool = False) -> None:
+        self.bucket_size = bucket_size
+        self.is_master = is_master
+
+    def prepare(self):
+        raise NotImplementedError
+
+    def init_process_group(self, **kwargs):
+        raise NotImplementedError
+
+    def finalize(self):
+        raise NotImplementedError
+
+    @classmethod
+    def build_topology(cls, *args, **kwargs):
+        raise NotImplementedError
+
+    def send_weights(
+        self,
+        weights: Generator[tuple[str, torch.Tensor], None, None],
+        global_steps: int | None = None,
+    ):
+
+        self.weights = weights
+
+    def receive_weights(
+        self,
+        global_steps: int | None = None,
+    ) -> Generator[tuple[str, torch.Tensor], None, None]:
+
+        yield from self.weights
+        self.weights = None
+
+class CheckpointEngineWorker(Worker):
+
+    def __init__(
+        self,
+        rollout_config: RolloutConfig,
+        model_config: HFModelConfig,
+        server_adapter: BaseRollout = None,
+        *args,
+        **kwargs,
+    ) -> None:
+        super().__init__()
+        self.rollout_config = rollout_config
+        self.model_config = model_config
+
+        self.server_adapter: BaseRollout = server_adapter
+        backend = self.rollout_config.checkpoint_engine.backend
+        if backend == "delta_sharded" and self.rollout_config.name not in {"sglang", "vllm"}:
+            raise NotImplementedError(
+                f"checkpoint_engine.backend={backend!r} has no delta weight consumer for "
+                f"rollout.name={self.rollout_config.name!r}; use sglang or vllm"
+            )
+        bucket_size = self.rollout_config.checkpoint_engine.update_weights_bucket_megabytes << 20
+        engine_kwargs = self.rollout_config.checkpoint_engine.engine_kwargs.get(backend, {})
+
+        import_external_libs(self.rollout_config.checkpoint_engine.custom_backend_module or None)
+        self.checkpoint_engine: CheckpointEngine = CheckpointEngineRegistry.new(
+            backend, bucket_size=bucket_size, **engine_kwargs
+        )
+        self.extra_rollout_args = args
+        self.extra_rollout_kwargs = kwargs
+        if self.server_adapter is None:
+            self.server_adapter = get_rollout_class(self.rollout_config.name, self.rollout_config.mode)(
+                *self.extra_rollout_args,
+                config=self.rollout_config,
+                model_config=self.model_config,
+                device_mesh=None,
+                **self.extra_rollout_kwargs,
+            )
+
+        initialize_global_process_group_ray(timeout_second=None, backend="cpu:gloo")
+
+    @register(dispatch_mode=Dispatch.ONE_TO_ALL, blocking=False)
+    async def update_weights(self, global_steps: int = None):
+        weights = self.checkpoint_engine.receive_weights(global_steps=global_steps)
+        await self.server_adapter.update_weights(
+            weights,
+            global_steps=global_steps,
+            wire_format=getattr(self.checkpoint_engine, "wire_format", "named_tensors"),
+        )
+
+    @register(dispatch_mode=Dispatch.DP_COMPUTE, blocking=False)
+    def execute_checkpoint_engine(self, method: str, *args, **kwargs):
+        return getattr(self.checkpoint_engine, method)(*args, **kwargs)
+
+    @register(dispatch_mode=Dispatch.ONE_TO_ALL)
+    def get_replica_rank(self) -> int:
+
+        return self.server_adapter.replica_rank
+
+    @register(dispatch_mode=Dispatch.ONE_TO_ALL)
+    def is_leader_rank(self) -> bool:
+
+        return self.server_adapter.is_leader_rank
+
+_worker_cls = ray.remote(CheckpointEngineWorker)
+
+@dataclass
+class WeightUpdateTicket:
+    version: int | None
+    trainer_published: list[ray.ObjectRef]
+    rollout_committed: concurrent.futures.Future
+
+    async def wait_published(self):
+
+        return await asyncio.gather(*self.trainer_published)
+
+    async def wait_committed(self):
+
+        return await asyncio.wrap_future(self.rollout_committed)
+
+class CheckpointEngineManager:
+
+    def __init__(
+        self,
+        config: CheckpointEngineConfig,
+        actor_wg: RayWorkerGroup,
+        replicas: list[RolloutReplica],
+    ) -> None:
+        self.config = config
+        self.backend = config.backend
+        import_external_libs(self.config.custom_backend_module or None)
+        self.backend_cls = CheckpointEngineRegistry.get(config.backend)
+        self.actor_wg = actor_wg
+        self.replicas = replicas
+
+        self._update_ticket = None
+        self._background_loop = asyncio.new_event_loop()
+        self._background_loop_ready = threading.Event()
+        self._background_loop_thread = threading.Thread(
+            target=self._run_background_loop,
+            name="checkpoint-engine-manager",
+            daemon=True,
+        )
+        self._background_loop_thread.start()
+        if not self._background_loop_ready.wait(timeout=5):
+            self.close()
+            raise RuntimeError("Failed to start CheckpointEngineManager background event loop.")
+
+    def _run_background_loop(self):
+        asyncio.set_event_loop(self._background_loop)
+        self._background_loop_ready.set()
+        self._background_loop.run_forever()
+
+    def close(self):
+
+        loop = getattr(self, "_background_loop", None)
+        thread = getattr(self, "_background_loop_thread", None)
+        if loop is None or thread is None:
+            return
+
+        if thread.is_alive():
+            loop.call_soon_threadsafe(loop.stop)
+            thread.join()
+        if not loop.is_closed():
+            loop.close()
+
+    def build_process_group(self, rollout: RayWorkerGroup):
+
+        actor_wg = self.actor_wg
+
+        metadata = ray.get(
+            actor_wg.execute_checkpoint_engine(["prepare"] * actor_wg.world_size)
+            + rollout.execute_checkpoint_engine(["prepare"] * rollout.world_size)
+        )
+
+        actor_wg_kwargs, rollout_kwargs = self.backend_cls.build_topology(
+            actor_wg.world_size, rollout.world_size, metadata
+        )
+        for k, v in actor_wg_kwargs.items():
+            assert len(v) == actor_wg.world_size, f"actor_wg_kwargs[{k}] must have length of {actor_wg.world_size}"
+        for k, v in rollout_kwargs.items():
+            assert len(v) == rollout.world_size, f"rollout_kwargs[{k}] must have length of {rollout.world_size}"
+
+        actor_wg_kwargs["method"] = ["init_process_group"] * actor_wg.world_size
+        rollout_kwargs["method"] = ["init_process_group"] * rollout.world_size
+
+        ray.get(
+            actor_wg.execute_checkpoint_engine(**actor_wg_kwargs) + rollout.execute_checkpoint_engine(**rollout_kwargs)
+        )
+
+    def add_replicas(self, replicas: list[RolloutReplica]):
+
+        self.replicas.extend(replicas)
+
+    def remove_replicas(self, replicas: list[RolloutReplica]):
+
+        replicas_set = set(replicas)
+        self.replicas = [r for r in self.replicas if r not in replicas_set]
+
+    @auto_await
+    async def sleep_replicas(self):
+
+        await asyncio.gather(*[r.sleep() for r in self.replicas])
+
+    @auto_await
+    async def wake_up_replicas(self):
+
+        await asyncio.gather(*[r.wake_up() for r in self.replicas])
+
+    @auto_await
+    async def abort_replicas(self, reject_request: bool = False):
+
+        await asyncio.gather(*[r.abort_all_requests(reject_request=reject_request) for r in self.replicas])
+
+    @auto_await
+    async def resume_generation_replicas(self):
+
+        await asyncio.gather(*[r.resume_generation() for r in self.replicas])
+
+    @auto_await
+    async def release_kv_cache_replicas(self):
+
+        await asyncio.gather(*[r.release_kv_cache() for r in self.replicas])
+
+    @auto_await
+    async def resume_kv_cache_replicas(self):
+
+        await asyncio.gather(*[r.resume_kv_cache() for r in self.replicas])
+
+    @staticmethod
+    def _merge_sync_metrics(results: list[Any]) -> dict[str, Any]:
+        sync_metrics = {}
+        for result in results:
+            if isinstance(result, dict):
+                sync_metrics.update(result)
+        return sync_metrics
+
+    @auto_await
+    async def wait_for_weight_update(self):
+
+        if self._update_ticket is not None:
+            await self._update_ticket.wait_committed()
+
+    @auto_await
+    async def update_weights(self, global_steps: int = None):
+
+        if self.backend == "naive":
+            await asyncio.gather(*self.actor_wg.update_weights(global_steps=global_steps, mode=self.backend))
+            return {}
+
+        if self._update_ticket is not None:
+            await self._update_ticket.wait_committed()
+
+        self._update_ticket = await self.submit_update(global_steps=global_steps)
+        if self.backend_cls.support_publish_weights:
+            published = await self._update_ticket.wait_published()
+            return self._merge_sync_metrics(published)
+        else:
+            return await self._update_ticket.wait_committed()
+
+    async def submit_update(self, global_steps: int | None, rollout_quiesced: bool = False) -> WeightUpdateTicket:
+
+        workers = []
+        for replica in self.replicas:
+            workers.extend(replica.workers)
+        rollout = RayWorkerGroup(worker_handles=workers, ray_cls_with_init=RayClassWithInitArgs(cls=_worker_cls))
+
+        if not self.backend_cls.support_publish_weights:
+
+            await self.abort_replicas()
+            await self.release_kv_cache_replicas()
+
+        self.build_process_group(rollout)
+
+        trainer_published = self.actor_wg.update_weights(global_steps=global_steps, mode=self.backend)
+
+        rollout_committed = asyncio.run_coroutine_threadsafe(
+            self._commit_update(
+                rollout=rollout,
+                trainer_published=trainer_published,
+                global_steps=global_steps,
+            ),
+            self._background_loop,
+        )
+        return WeightUpdateTicket(
+            version=global_steps,
+            trainer_published=trainer_published,
+            rollout_committed=rollout_committed,
+        )
+
+    async def _commit_update(
+        self,
+        rollout: RayWorkerGroup,
+        trainer_published: list[ray.ObjectRef],
+        global_steps: int | None,
+    ):
+
+        if self.backend_cls.support_publish_weights:
+            await self.abort_replicas()
+            await self.release_kv_cache_replicas()
+
+        rollout_committed = rollout.update_weights(global_steps=global_steps)
+        results = await asyncio.gather(*trainer_published, *rollout_committed)
+
+        await asyncio.gather(
+            *self.actor_wg.execute_checkpoint_engine(["finalize"] * self.actor_wg.world_size),
+            *rollout.execute_checkpoint_engine(["finalize"] * rollout.world_size),
+        )
+
+        await self.resume_kv_cache_replicas()
+        await self.resume_generation_replicas()
+        return self._merge_sync_metrics(results[: self.actor_wg.world_size])
+
+async def split_weight_chunks(
+    weights: Generator[tuple[str, torch.Tensor], None, None], bucket_size: int, meta_only: bool = False
+) -> AsyncGenerator[tuple[TensorMeta, torch.Tensor | None], None]:
+
+    async for name, weight in ensure_async_iterator(weights):
+        buffer = weight.view(-1).view(torch.uint8)
+        chunk_offset = 0
+        while chunk_offset < weight.nbytes:
+            chunk_size = min(bucket_size, weight.nbytes - chunk_offset)
+            tensor_meta = TensorMeta(
+                name=name,
+                shape=weight.shape,
+                dtype=weight.dtype,
+                chunk_offset=chunk_offset,
+                chunk_size=chunk_size,
+                offset=None,
+            )
+            yield (tensor_meta, None if meta_only else buffer[chunk_offset : chunk_offset + chunk_size])
+            chunk_offset += chunk_size
+
+async def merge_weight_chunks(
+    chunks: Generator[tuple[TensorMeta, torch.Tensor], None, None], bucket_size: int
+) -> AsyncGenerator[tuple[str, torch.Tensor], None]:
+
+    merge_name, merge_weight, merge_buffer, merge_offset = None, None, None, 0
+    async for tensor_meta, chunk in chunks:
+        assert chunk.dtype == torch.uint8, f"Chunk dtype must be uint8, but got {chunk.dtype}"
+        nbytes = tensor_meta.shape.numel() * tensor_meta.dtype.itemsize
+
+        if nbytes <= bucket_size:
+            assert merge_weight is None, f"Weight must be None, but got {merge_name}"
+            name, weight = tensor_meta.name, chunk.view(tensor_meta.dtype).view(tensor_meta.shape)
+            yield (name, weight)
+            continue
+
+        if merge_weight is None:
+            assert tensor_meta.chunk_offset == 0, f"Chunk offset must be 0, but got {tensor_meta}"
+            merge_name, merge_weight = (
+                tensor_meta.name,
+                torch.empty(tensor_meta.shape, dtype=tensor_meta.dtype, device=chunk.device),
+            )
+            merge_buffer = merge_weight.view(-1).view(torch.uint8)
+            merge_offset = 0
+
+        assert tensor_meta.name == merge_name
+        assert merge_offset == tensor_meta.chunk_offset
+        merge_buffer[tensor_meta.chunk_offset : tensor_meta.chunk_offset + tensor_meta.chunk_size] = chunk
+        merge_offset += tensor_meta.chunk_size
+        if tensor_meta.chunk_offset + tensor_meta.chunk_size == nbytes:
+            yield (merge_name, merge_weight)
+            merge_name, merge_weight, merge_buffer, merge_offset = None, None, None, 0

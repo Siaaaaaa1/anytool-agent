@@ -1,0 +1,5 @@
+# Modified for this distribution: reduced documentation and English text.
+defaults:
+- ppo_trainer
+- override model_engine: megatron
+- _self_

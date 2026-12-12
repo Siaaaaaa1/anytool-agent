@@ -1,0 +1,19 @@
+# Modified for this distribution: reduced documentation and English text.
+hydra:
+  searchpath:
+  - file://verl/trainer/config
+defaults:
+- ppo_trainer
+- _self_
+rollout:
+  nnodes: 1
+  n_gpus_per_node: 8
+actor_rollout_ref:
+  rollout:
+    free_cache_engine: false
+    calculate_log_probs: true
+    checkpoint_engine:
+      backend: nccl
+algorithm:
+  rollout_correction:
+    bypass_mode: true

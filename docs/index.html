@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AnyTool-Agent · API-Guided Tool Use for Data-Scarce Ecosystems</title>
+  <meta name="description" content="How can agents learn unfamiliar APIs? Explore API-guided synthesis, execution-grounded policy optimization, and the Qwen3.5-9B AppWorld training recipe.">
+  <meta name="theme-color" content="#faf9f5">
+  <meta property="og:title" content="AnyTool-Agent">
+  <meta property="og:description" content="Learning unfamiliar APIs through synthesis and execution feedback. Research paper, examples, code and training data.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="external" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></symbol>
+    <symbol id="paper" viewBox="0 0 20 20"><path d="M4 2h8l4 4v12H4zM11 2v5h5M7 10h6m-6 4h5"/></symbol>
+    <symbol id="code" viewBox="0 0 20 20"><path d="m6 5-5 5 5 5m8-10 5 5-5 5m-3-13L8 18"/></symbol>
+    <symbol id="expand" viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></symbol>
+    <symbol id="close" viewBox="0 0 20 20"><path d="m4 4 12 12M4 16 16 4"/></symbol>
+    <symbol id="copy" viewBox="0 0 20 20"><rect x="7" y="7" width="10" height="11" rx="1.5"/><path d="M4 13H2V2h10v2"/></symbol>
+  </svg>
+  <header class="wrap mast">
+    <a href="#top" class="brand"><img src="assets/mark.svg" width="30" height="30" alt="">AnyTool-Agent</a>
+    <nav aria-label="Main">
+      <a href="#method">Method</a><a href="#results">Results</a><a href="#figures">Figures</a><a href="#reproduce">Reproduce</a><a href="#citation">Cite</a>
+    </nav>
+    <a class="top-link" href="https://arxiv.org/abs/2612.12533">arXiv <svg aria-hidden="true"><use href="#external"/></svg></a>
+  </header>
+  <main id="main">
+    <section class="wrap intro" aria-labelledby="title">
+      <div class="identity">
+        <p class="label overline">Agent learning <span> / </span> December 2026</p>
+        <h1 id="title">AnyTool<em>-Agent</em></h1>
+        <p class="subtitle">API-Guided Tool Use for <span>Data-Scarce</span> Ecosystems via <span>Execution-Grounded</span> Policy Optimization</p>
+        <p class="abstract">How can an agent learn an unfamiliar set of tools with few demonstrations? We build tasks from API specifications, then use sandbox feedback to assign credit to individual actions.</p>
+        <div class="actions">
+          <a href="https://arxiv.org/pdf/2612.12533" class="button primary"><svg aria-hidden="true"><use href="#paper"/></svg>Read paper</a>
+          <a href="https://github.com/Siaaaaaa1/anytool-agent" data-repo class="button"><svg aria-hidden="true"><use href="#code"/></svg><span>GitHub</span></a>
+          <a href="#citation" class="text-link">BibTeX <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <figure class="art">
+        <img src="assets/framework.svg" alt="API specifications guide task construction. Sandbox replay verifies reference actions, which help distribute credit across the rollout." width="614" height="536">
+      </figure>
+      <div class="credits">
+        <p class="authors">
+          <span>Haowen Gao<sup>1,2</sup></span>
+          <span>Shasha Guo<sup>1</sup></span>
+          <a href="mailto:pangliang@ict.ac.cn">Liang Pang<sup>1,*</sup></a>
+          <span>Haoran Chen<sup>3</sup></span>
+          <span>Zhaoyang Liu<sup>3</sup></span>
+          <span>Huawei Shen<sup>1</sup></span>
+          <span>Xueqi Cheng<sup>1</sup></span>
+        </p>
+        <p class="affiliations">
+          <span><sup>1</sup> State Key Laboratory of AI Safety, Institute of Computing Technology, CAS</span>
+          <span><sup>2</sup> University of Chinese Academy of Sciences</span>
+          <span><sup>3</sup> Alibaba Token Foundry</span>
+          <span><sup>*</sup> Corresponding author</span>
+        </p>
+      </div>
+    </section>
+    <aside class="band" aria-label="Selected AppWorld results from the paper">
+      <div class="wrap facts">
+        <div><strong>2.4<em>×</em></strong><p>Distinct APIs covered<small>325 vs. 135 with random exploration</small></p></div>
+        <div><strong>2.16<em>×</em></strong><p>Verified demos per token<small>Compared with APIGen-MT</small></p></div>
+        <div><strong>80.36<em>%</em></strong><p>AppWorld avg@4<small>Qwen3.5-9B with EGPO</small></p></div>
+      </div>
+    </aside>
+
+    <section class="wrap chapter" id="method" aria-labelledby="method-heading">
+      <div class="kicker label">01 <i></i> Method</div>
+      <h2 id="method-heading">From a note to <em>six reviews.</em></h2>
+      <p class="deck">An AppWorld user wants to give five stars to every unreviewed Spotify playlist, using the text of a note in Simple Note. The agent has to find the right note, follow pagination and review all six playlists.</p>
+      <div class="spread">
+        <div class="prose">
+          <h3>API-Guided Compositional Synthesis</h3>
+          <p>We pair <code>show_note</code> with <code>review_playlist</code> and ground the request in existing records. An expert executes the task. After semantic verification and export checks, its full interaction becomes an SFT demonstration. A shorter reference program must also run successfully in a fresh sandbox before it can guide reinforcement learning.</p>
+          <h3>Execution-Grounded Policy Optimization</h3>
+          <p>EGPO scores actions using reference API matches, execution errors and format checks. A first hit on a reference API gets more weight when few rollouts reach it. The centered scores rescale the outcome advantage and preserve the sum across actions. Scoring requires no extra model inference during RL.</p>
+          <a class="text-link" href="https://arxiv.org/pdf/2612.12533#page=5">Read the derivation <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <article class="example">
+          <div class="split-head"><span class="label">Simple Note → Spotify</span><a href="https://arxiv.org/pdf/2612.12533#page=21">App. C.3 ↗</a></div>
+          <div class="switch" role="group" aria-label="Example rollout">
+            <button type="button" data-case="complete" aria-pressed="true">Successful rollout</button>
+            <button type="button" data-case="partial" aria-pressed="false">Failed rollout</button>
+          </div>
+          <div class="demo" aria-live="polite">
+            <div class="playlist" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <p id="case-story">The agent checks the next page and reviews all six eligible playlists.</p>
+            <div class="credit">
+              <div><small>Outcome advantage</small><b id="outcome">+0.25</b></div>
+              <span aria-hidden="true">→</span>
+              <div><small>Review action</small><b id="credit">+0.32</b></div>
+            </div>
+            <p class="explain" id="case-note">Six of eight rollouts succeed. In this successful rollout, the review action receives more credit than the trajectory average.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap chapter" id="results" aria-labelledby="results-heading">
+      <div class="kicker label">02 <i></i> Paper results</div>
+      <h2 id="results-heading">How often does the agent succeed?</h2>
+      <div class="results-grid">
+        <div>
+          <div class="chart-head">
+            <label for="setting" class="sr">Benchmark and backbone</label>
+            <select id="setting">
+              <option value="aw9">AppWorld · Qwen3.5-9B</option>
+              <option value="bf4">BFCL multi-turn · Qwen3-4B</option>
+            </select>
+            <div class="switch metric" role="group" aria-label="Result metric">
+              <button type="button" data-metric="0" aria-pressed="true">avg@4</button>
+              <button type="button" data-metric="1" aria-pressed="false">best@4</button>
+            </div>
+          </div>
+          <table class="chart">
+            <caption class="sr" id="caption">AppWorld · Qwen3.5-9B, avg@4</caption>
+            <tbody>
+              <tr><th scope="row">Synthesis + SFT</th><td><div class="track"><i style="--v:55.21%"></i></div></td><td class="number">55.21%</td></tr>
+              <tr><th scope="row">+ Vanilla GRPO</th><td><div class="track"><i style="--v:75.15%"></i></div></td><td class="number">75.15%</td></tr>
+              <tr><th scope="row">+ EGPO</th><td><div class="track"><i style="--v:80.36%"></i></div></td><td class="number">80.36%</td></tr>
+            </tbody>
+          </table>
+          <p id="setting-note" aria-live="polite">Table 3 · AppWorld test-normal, 168 tasks. RL checkpoints are selected by avg@4 on the development split.</p>
+        </div>
+        <div class="reading">
+          <h3>Four rollouts per task</h3>
+          <p>At temperature 0.7, <b>avg@4</b> measures the fraction of successful rollouts. <b>best@4</b> measures the fraction of tasks solved at least once. Both methods start from the same SFT model within each comparison.</p>
+          <p class="footnote">The coverage comparison uses 800 retained tasks per method. The efficiency comparison counts tokens spent on rejected candidates as well.</p>
+          <a class="text-link" href="https://arxiv.org/pdf/2612.12533#page=6">Read the experimental setup <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap chapter" id="figures" aria-labelledby="figures-heading">
+      <h2 class="kicker label" id="figures-heading">03 <i></i> Paper figures</h2>
+      <figure class="paper-figure" id="overview">
+        <figcaption>
+          <span class="figure-index label">Figure 1</span>
+          <h3>System overview</h3>
+          <p>One task can produce two training examples. The full demonstration teaches the initial policy. A shorter program that passes sandbox replay becomes the reference for reinforcement learning.</p>
+          <a href="assets/figures/overview.webp" class="text-link enlarge" aria-label="Enlarge Figure 1, system overview"><svg aria-hidden="true"><use href="#expand"/></svg>Enlarge figure</a>
+        </figcaption>
+        <img src="assets/figures/overview.webp" width="2450" height="1287" loading="lazy" decoding="async" alt="On the left, the generator combines APIs with sandbox entities and verifies expert solutions. On the right, EGPO uses the accepted tasks and references to train the policy.">
+      </figure>
+      <figure class="paper-figure" id="action-credit">
+        <figcaption>
+          <span class="figure-index label">Figure 2</span>
+          <h3>How EGPO assigns credit</h3>
+          <p>Follow the playlist example through the diagram. The upper path scores each action against the reference. The lower path compares the outcome with the group average. EGPO combines the two signals on the right.</p>
+          <a href="assets/figures/egpo.webp" class="text-link enlarge" aria-label="Enlarge Figure 2, how EGPO assigns credit"><svg aria-hidden="true"><use href="#expand"/></svg>Enlarge figure</a>
+        </figcaption>
+        <img src="assets/figures/egpo.webp" width="2450" height="1406" loading="lazy" decoding="async" alt="API hits, hallucinations and formatting determine action scores. Centered scores rescale the rollout advantage while preserving the sum of action advantages.">
+      </figure>
+      <figure class="paper-figure" id="appworld-analysis">
+        <figcaption>
+          <span class="figure-index label">Figure 3</span>
+          <h3>Learning on AppWorld</h3>
+          <p>API coverage grows as the generator retains more tasks. During EGPO training, fewer groups fail every rollout. The right panel compares development avg@4 across four methods on Qwen3-4B.</p>
+          <a href="assets/figures/appworld.webp" class="text-link enlarge" aria-label="Enlarge Figure 3, learning on AppWorld"><svg aria-hidden="true"><use href="#expand"/></svg>Enlarge figure</a>
+        </figcaption>
+        <img src="assets/figures/appworld.webp" width="2450" height="830" loading="lazy" decoding="async" alt="Three AppWorld plots show distinct APIs covered, the share of all-failure groups and tokens with nonzero advantages, and Qwen3-4B development performance over training.">
+      </figure>
+    </section>
+
+    <section class="wrap chapter" id="reproduce" aria-labelledby="run-heading">
+      <div class="kicker label">04 <i></i> Code &amp; data</div>
+      <div class="run-grid">
+        <div>
+          <h2 id="run-heading">Run the 9B recipe.</h2>
+          <p>Train Qwen3.5-9B on AppWorld with 977 curated demonstrations and 60 synthetic tasks. Each synthetic task has a reference program. Separate tests use counterexamples to check the grader. The paper reports scores for the original training data.</p>
+          <p class="footnote">Preview the stages from the repository root using Python 3.12. Training requires Linux, eight CUDA GPUs, the base model and the official AppWorld environment.</p>
+          <a class="text-link" data-readme href="https://github.com/Siaaaaaa1/anytool-agent#quickstart">Setup and training guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <div class="block">
+          <div class="split-head"><span class="label">Terminal · preview</span><button type="button" data-copy="commands"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button></div>
+          <pre><code id="commands">python train.py \
+  --base-model /models/Qwen3.5-9B \
+  --appworld-root /benchmarks/appworld \
+  --out runs/appworld \
+  --dry-run</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap chapter" id="citation" aria-labelledby="cite-heading">
+      <div class="kicker label">05 <i></i> Citation</div>
+      <div class="run-grid">
+        <div>
+          <h2 id="cite-heading">Cite <em>AnyTool-Agent.</em></h2>
+          <p><a class="text-link" href="https://arxiv.org/abs/2612.12533">arXiv:2612.12533 <svg aria-hidden="true"><use href="#external"/></svg></a></p>
+        </div>
+        <div class="block bib">
+          <div class="split-head"><span class="label">BibTeX</span><button type="button" data-copy="bibtex"><svg aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button></div>
+          <pre><code id="bibtex">@misc{gao2026anytoolagent,
+  title = {{AnyTool-Agent}: API-Guided Tool Use for Data-Scarce
+           Ecosystems via Execution-Grounded Policy Optimization},
+  author = {Haowen Gao and Shasha Guo and Liang Pang and Haoran Chen
+            and Zhaoyang Liu and Huawei Shen and Xueqi Cheng},
+  year = {2026},
+  eprint = {2612.12533},
+  archivePrefix = {arXiv},
+  primaryClass = {cs.AI},
+  url = {https://arxiv.org/abs/2612.12533}
+}</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="figure-viewer" aria-labelledby="viewer-title">
+    <div class="viewer-tools">
+      <h3 id="viewer-title"></h3>
+      <button type="button" data-zoom>Zoom in</button>
+      <button type="button" data-close aria-label="Close figure" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div class="viewer-image" tabindex="0" role="region" aria-label="Figure detail"><img alt=""></div>
+  </dialog>
+  <footer class="wrap"><a class="brand" href="#top"><img src="assets/mark.svg" width="24" height="24" alt="">AnyTool-Agent</a><a href="mailto:gaohaowen23s@ict.ac.cn">Contact</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

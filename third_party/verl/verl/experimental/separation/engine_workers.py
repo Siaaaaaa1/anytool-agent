@@ -1,0 +1,127 @@
+# Modified for this distribution: reduced documentation and English text.
+# Copyright 2025 Bytedance Ltd. and/or its affiliates
+# Copyright 2025 Meituan Ltd. and/or its affiliates
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import logging
+import os
+from typing import Callable, Optional
+
+from omegaconf import DictConfig
+
+from verl.single_controller.base.decorator import Dispatch, register
+from verl.utils.device import (
+    get_device_name,
+)
+from verl.workers.engine_workers import ActorRolloutRefWorker, DistillationConfig
+
+logger = logging.getLogger(__file__)
+logger.setLevel(os.getenv("VERL_LOGGING_LEVEL", "WARN"))
+
+device_name = get_device_name()
+
+__all__ = ["DetachActorWorker"]
+
+class DetachActorWorker(ActorRolloutRefWorker):
+
+    def __init__(
+        self, config: DictConfig, role: str, distillation_config: Optional[DistillationConfig] = None, **kwargs
+    ):
+
+        ActorRolloutRefWorker.__init__(self, config, role, distillation_config=distillation_config, **kwargs)
+        self._strategy_handlers = None
+
+    def _get_strategy_handlers(self):
+
+        if self._strategy_handlers is not None:
+            return self._strategy_handlers
+
+        strategy = self.config.actor.strategy
+
+        if strategy == "fsdp":
+            from verl.utils.fsdp_utils import (
+                fsdp1_sharded_load_from_cpu,
+                fsdp1_sharded_save_to_cpu,
+            )
+
+            self._strategy_handlers = (fsdp1_sharded_save_to_cpu, fsdp1_sharded_load_from_cpu)
+        elif strategy in ["fsdp2", "veomni"]:
+            from verl.utils.fsdp_utils import (
+                fsdp2_sharded_load_from_cpu,
+                fsdp2_sharded_save_to_cpu,
+            )
+
+            self._strategy_handlers = (fsdp2_sharded_save_to_cpu, fsdp2_sharded_load_from_cpu)
+        elif strategy == "megatron":
+            from verl.utils.megatron_utils import (
+                copy_megatron_model_to_cpu,
+                restore_megatron_model_from_cpu,
+            )
+
+            self._strategy_handlers = (copy_megatron_model_to_cpu, restore_megatron_model_from_cpu)
+        elif strategy == "torchtitan":
+
+            from verl.utils.fsdp_utils import (
+                fsdp2_sharded_load_from_cpu,
+                fsdp2_sharded_save_to_cpu,
+            )
+
+            def save_model_parts(model_parts):
+                return [fsdp2_sharded_save_to_cpu(part) for part in model_parts]
+
+            def restore_model_parts(model_parts, saved):
+                for part, (cpu_sharded_state, global_spec) in zip(model_parts, saved, strict=True):
+                    fsdp2_sharded_load_from_cpu(part, cpu_sharded_state, global_spec)
+
+            self._strategy_handlers = (save_model_parts, restore_model_parts)
+        else:
+            raise NotImplementedError(f"Unsupported strategy: {strategy}")
+
+        return self._strategy_handlers
+
+    @property
+    def copy_handler(self) -> Callable:
+
+        return self._get_strategy_handlers()[0]
+
+    @property
+    def restore_handler(self) -> Callable:
+
+        return self._get_strategy_handlers()[1]
+
+    @register(dispatch_mode=Dispatch.ONE_TO_ALL)
+    def save_model_to_cpu(self, n):
+
+        if not hasattr(self, "cpu_saved_models"):
+            self.cpu_saved_models = {}
+
+        self.cpu_saved_models[n] = self.copy_handler(self.actor.engine.module)
+
+    @register(dispatch_mode=Dispatch.ONE_TO_ALL)
+    def restore_model_from_cpu(self, n):
+
+        if n in self.cpu_saved_models:
+            strategy = self.config.actor.strategy
+
+            if strategy in ["fsdp2", "veomni"]:
+                cpu_sharded_state, global_spec = self.cpu_saved_models[n]
+                self.restore_handler(self.actor.engine.module, cpu_sharded_state, global_spec)
+            else:
+                self.restore_handler(self.actor.engine.module, self.cpu_saved_models[n])
+
+    @register(dispatch_mode=Dispatch.ONE_TO_ALL)
+    def clear_cpu_model(self, n):
+
+        if n in self.cpu_saved_models:
+            del self.cpu_saved_models[n]
